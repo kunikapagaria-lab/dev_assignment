@@ -181,3 +181,9 @@ button.ghost.logout, button.ghost.logout:hover:not(:disabled) { color:var(--bad-
 .myear button.ghost { font-size:1.3rem; line-height:1; padding:.1rem .6rem }
 .mgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:.4rem }
 .mgrid button { padding:.55rem 0; border-radius:9px; font-weight:500 } .mgrid button.on { background:var(--ink); border-color:var(--ink); color:#fff }
+
+/* ask radar */
+.ask .chips { padding:.6rem 0 0 } .ask .chips button { width:auto }
+.acard { margin-top:1rem; border:1px solid var(--line); background:#fff; border-radius:14px; padding:1rem 1.1rem }
+.arows { list-style:none; margin:.6rem 0 0; padding:0 } .arows li { display:flex; align-items:baseline; gap:1rem; padding:.6rem 0; border-top:1px solid var(--line) }
+.arows .link, .arows b { font-weight:600 } .aval { font-weight:600; white-space:nowrap }

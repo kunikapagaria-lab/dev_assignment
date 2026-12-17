@@ -15,15 +15,16 @@ The login page also has one-click demo links. The demo is shared and editable, s
 ## 60-second demo path
 1. Click **Demo: Manager**. It opens on someone who is unreviewed and has notes waiting (Arjun).
 2. Click **Build from notes**. Look at the proposed scores, **Why?** (it quotes the exact notes behind each score), the flags and the proposed goals. Edit anything, then **Submit review**; the form moves on to the next person who needs one.
-3. Open **Radar**: heatmap by month (‹ › arrows, sortable), then **Analyse** for AI insights on trends and who needs attention.
+3. Open **Radar**: heatmap by month (month picker, sortable), then **Analyse** for AI insights on trends and who needs attention.
 4. Log out and click **Demo: Employee (Priya)** to see her profile, goals and score timeline.
 
 ## What it does
 **Manager**
-- **Reviews:** month headline with ‹ › navigation; team list with filters (All / To do / Has notes), search and status dots; last month's review shown per person; unsaved drafts survive switching person or month (kept per user in the browser, expire after a week, cleared on logout).
+- **Reviews:** month picker (click the month to jump to any month); team list with filters (All / To do / Has notes), search and status dots; last month's review shown per person; unsaved drafts survive switching person or month (kept per user in the browser, expire after a week, cleared on logout).
 - **Three steps:** Notes (quick observations, editable) → Review (scores and comment) → Goals (judge last month's, set next month's).
 - **AI:** *Build from notes* proposes scores, a comment, flags and goals. A dimension the notes don't cover is left unset for you to score. *AI consistency check* compares your final scores and comment with the notes and past reviews. *Improve* and *Make detailed* are optional helpers on a comment you wrote.
 - **Radar:** month selector, team heatmap with trend arrows, AI insights on who needs attention and how you score. If the AI is unavailable it falls back to a rules-based list.
+- **Ask Radar:** type a question ("who improved most from September to December?") or click an example. The AI only works out which analysis you mean; the numbers are calculated from the saved data, with the month and coverage shown. Questions it can't answer factually (why, who to fire) are declined.
 
 **Employee:** a profile with the latest score, scores per dimension, active goals (with area and due month) and an expandable timeline of reviews and goal results.
 

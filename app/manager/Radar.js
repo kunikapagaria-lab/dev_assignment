@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DIMS, Delta, Icon, avg, dimTone } from '@/components/ScoreBars';
 import { currentMonth, monthLabel, shiftMonth } from '@/lib/dates';
 import MonthPicker from '@/components/MonthPicker';
+import AskRadar from './AskRadar';
 import { TTL, hashOf, keyFor, load, save } from '@/lib/localstore';
 
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -100,7 +101,8 @@ export default function Radar({ userId, employees, reviews, goals, onOpen }) {
         </div>
 
         <div>
-          <div className="row" style={{ paddingBottom: '.9rem' }}>
+          <AskRadar month={month} onOpen={onOpen} />
+          <div className="row" style={{ paddingBottom: '.9rem', marginTop: '2rem' }}>
             <span className="muted">Insights · {monthLabel(month)}</span><span className="spacer" />
             <button className="ai" onClick={run} disabled={busy || stats.reviewed === 0} title={stats.reviewed === 0 ? 'No reviews to analyse in this month' : ''}><Icon name="sparkle" />{busy ? 'Analysing…' : data ? 'Refresh' : 'Analyse'}</button>
           </div>
