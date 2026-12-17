@@ -55,3 +55,44 @@ alter table public.notes enable row level security;
 alter table public.goals enable row level security;
 grant all on table public.notes to service_role;
 grant all on table public.goals to service_role;
+
+-- ---------------------------------------------------------------
+-- v3: save a review atomically (review + goal outcomes + next goals in ONE transaction)
+-- ---------------------------------------------------------------
+create or replace function public.save_review(
+  p_employee text, p_manager text, p_month date,
+  p_output smallint, p_attendance smallint, p_teamwork smallint,
+  p_comment text, p_goal_updates jsonb, p_new_goals jsonb
+) returns public.reviews
+language plpgsql
+as $$
+declare
+  r public.reviews;
+  u jsonb;
+  g jsonb;
+begin
+  insert into public.reviews (employee_id, manager_id, month, output_quality, attendance, teamwork, comment)
+  values (p_employee, p_manager, p_month, p_output, p_attendance, p_teamwork, p_comment)
+  on conflict (employee_id, month) do update set
+    manager_id = excluded.manager_id, output_quality = excluded.output_quality,
+    attendance = excluded.attendance, teamwork = excluded.teamwork,
+    comment = excluded.comment, updated_at = now()
+  returning * into r;
+
+  for u in select * from jsonb_array_elements(coalesce(p_goal_updates, '[]'::jsonb)) loop
+    update public.goals
+       set status = u->>'status', evidence = coalesce(u->>'evidence', ''), updated_at = now()
+     where id = (u->>'id')::uuid and employee_id = p_employee;
+  end loop;
+
+  delete from public.goals where employee_id = p_employee and set_in_month = p_month and status = 'open';
+
+  for g in select * from jsonb_array_elements(coalesce(p_new_goals, '[]'::jsonb)) loop
+    insert into public.goals (employee_id, title, measure, dimension, set_in_month, due_month)
+    values (p_employee, g->>'title', g->>'measure', g->>'dimension', p_month, (p_month + interval '1 month')::date);
+  end loop;
+
+  return r;
+end;
+$$;
+grant execute on function public.save_review(text, text, date, smallint, smallint, smallint, text, jsonb, jsonb) to service_role;
