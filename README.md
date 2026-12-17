@@ -2,7 +2,7 @@
 
 A small internal tool for monthly performance check-ins for a team of 20, built for the Crystal Group hiring assignment (Crystal People Lite). A manager scores people monthly (1–5) on Output Quality, Attendance and Teamwork with a written comment; employees see their history as a timeline. Gemini (free tier) helps the manager turn notes into reviews, spot team trends, and set measurable goals.
 
-**Repo:** https://github.com/kunikapagaria-lab/dev_assignment · **Live:** _add hosted link after deploying_
+**Repo:** https://github.com/kunikapagaria-lab/dev_assignment · **Live:** https://devassignment-swart.vercel.app
 
 ## Demo logins
 | Role | Username | Password |
