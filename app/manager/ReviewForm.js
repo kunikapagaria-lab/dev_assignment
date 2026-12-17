@@ -1,0 +1,186 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { DIMS, Icon, dimTone } from '@/components/ScoreBars';
+import { monthLabel, nextMonth } from '@/lib/dates';
+import { goalsToEvaluate } from '@/lib/goals';
+
+const STATUS_LABEL = { open: 'Pending', met: 'Met', partly: 'Partly met', missed: 'Missed' };
+
+async function post(url, body) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await res.json();
+  if (!res.ok) throw new Error(j.error || 'Request failed');
+  return j;
+}
+
+export default function ReviewForm({ emp, month, reviews, notes, goals }) {
+  const router = useRouter();
+  const existing = reviews.find((r) => r.employee_id === emp.id && r.month.slice(0, 7) === month);
+  const evalGoals = goalsToEvaluate(goals, month);
+  const monthNotes = notes.filter((n) => n.employee_id === emp.id && n.noted_on.slice(0, 7) === month);
+
+  const [scores, setScores] = useState(existing ? { output_quality: existing.output_quality, attendance: existing.attendance, teamwork: existing.teamwork } : { output_quality: 0, attendance: 0, teamwork: 0 });
+  const [comment, setComment] = useState(existing?.comment || '');
+  const [updates, setUpdates] = useState(Object.fromEntries(evalGoals.map((g) => [g.id, { status: g.status, evidence: g.evidence }])));
+  const [newGoals, setNewGoals] = useState(goals.filter((g) => g.set_in_month.slice(0, 7) === month).map(({ title, measure, dimension }) => ({ title, measure, dimension })));
+  const [ai, setAi] = useState(null);
+  const [why, setWhy] = useState({});
+  const [goalsOpen, setGoalsOpen] = useState(evalGoals.length > 0 || newGoals.length > 0);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [toast, setToast] = useState('');
+  const [sugg, setSugg] = useState(null); // { comment, note, style }
+
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 3200); return () => clearTimeout(t); }, [toast]);
+
+  const complete = Object.values(scores).every((v) => v >= 1);
+  const base = { employeeId: emp.id, month };
+  const evidenceFor = (k) => ai?.evidence?.filter((e) => e.dimension === k) || [];
+
+  async function assemble() {
+    setBusy('assemble'); setError('');
+    try {
+      const j = await post('/api/ai/review', { ...base, mode: 'assemble' });
+      setScores(j.scores); setComment(j.comment); setNewGoals(j.new_goals); setGoalsOpen(true);
+      setUpdates((u) => ({ ...u, ...Object.fromEntries(j.goal_updates.map((g) => [g.id, { status: g.status, evidence: g.evidence }])) }));
+      setAi({ evidence: j.evidence, flags: j.flags });
+    } catch (e) { setError(e.message); }
+    setBusy('');
+  }
+  async function recheck() {
+    setBusy('check'); setError('');
+    try {
+      const j = await post('/api/ai/review', { ...base, mode: 'check', comment, ...scores });
+      setAi((a) => ({ evidence: a?.evidence || [], flags: j.flags }));
+    } catch (e) { setError(e.message); }
+    setBusy('');
+  }
+  async function rewrite(style) {
+    setBusy(style); setError(''); setSugg(null);
+    try {
+      const j = await post('/api/ai/review', { ...base, mode: 'rewrite', style, comment, ...scores });
+      setSugg({ ...j, style });
+    } catch (e) { setError(e.message); }
+    setBusy('');
+  }
+  async function submit(e) {
+    e.preventDefault(); setBusy('save'); setError('');
+    try {
+      await post('/api/reviews', { ...base, comment, ...scores, goal_updates: Object.entries(updates).map(([id, u]) => ({ id, ...u })), new_goals: newGoals });
+      setToast(`Review for ${emp.name} saved`);
+      router.refresh();
+    } catch (e) { setError(e.message); }
+    setBusy('');
+  }
+  const setGoal = (i, patch) => setNewGoals((gs) => gs.map((g, j) => (j === i ? { ...g, ...patch } : g)));
+  const thinking = busy === 'assemble' ? 'shimmer' : '';
+  const goalSummary = [evalGoals.length && `${evalGoals.length} to judge`, `${newGoals.length} for ${monthLabel(nextMonth(month)).split(' ')[0]}`].filter(Boolean).join(', ');
+
+  return (
+    <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '2.4rem' }}>
+      <section>
+        <div className="step">
+          <span className="n">2</span><h2>Review</h2>
+          <span className="spacer" />
+          <button type="button" className="ai" disabled={!monthNotes.length || !!busy} onClick={assemble}>
+            <Icon name="sparkle" />{busy === 'assemble' ? 'Reading your notes…' : `Build from ${monthNotes.length} note${monthNotes.length === 1 ? '' : 's'}`}
+          </button>
+        </div>
+
+        {ai?.flags?.map((f, i) => (
+          <div className="flag" key={i}>
+            <span className="grow"><b>{f.type}:</b> {f.message}</span>
+            <button type="button" className="x" title="Dismiss" onClick={() => setAi({ ...ai, flags: ai.flags.filter((_, j) => j !== i) })}>×</button>
+          </div>
+        ))}
+        {ai && ai.flags?.length === 0 && <div className="flag ok">Nothing inconsistent spotted.</div>}
+
+        <div className={thinking} style={{ margin: '1rem 0 1.4rem' }}>
+          {DIMS.map(([k, label]) => (
+            <div key={k}>
+              <div className="srow">
+                <span className="nm">{label}</span>
+                <div className="dots" role="group" aria-label={label}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button type="button" key={n} aria-pressed={scores[k] === n} className={scores[k] === n ? `on ${dimTone(n)}` : ''} onClick={() => setScores({ ...scores, [k]: n })}>{n}</button>
+                  ))}
+                </div>
+                <span className="spacer" />
+                {evidenceFor(k).length > 0 && <button type="button" className="why" onClick={() => setWhy({ ...why, [k]: !why[k] })}>Why? {why[k] ? '⌃' : '⌄'}</button>}
+              </div>
+              {why[k] && evidenceFor(k).map((e, i) => <div className="ev" key={i}>{e.text}</div>)}
+            </div>
+          ))}
+        </div>
+
+        <textarea className={thinking} value={comment} onChange={(e) => setComment(e.target.value)} required placeholder={`A few lines for ${emp.name.split(' ')[0]}`} aria-label="Comment" />
+        <div className="row" style={{ marginTop: '.6rem' }}>
+          <button type="button" className="ai" disabled={comment.trim().length < 5 || !!busy} onClick={() => rewrite('improve')}>
+            <Icon name="sparkle" />{busy === 'improve' ? 'Improving…' : 'Improve'}
+          </button>
+          <button type="button" className="ai" disabled={comment.trim().length < 5 || !!busy} onClick={() => rewrite('expand')}>
+            <Icon name="sparkle" />{busy === 'expand' ? 'Expanding…' : 'Make longer'}
+          </button>
+          <span className="muted">Works on what you've written, with or without notes.</span>
+        </div>
+        {sugg && (
+          <div className="sugg">
+            <div className="label">{sugg.style === 'expand' ? 'Longer version' : 'Improved version'}</div>
+            <p>{sugg.comment}</p>
+            {sugg.note && <div className="flag" style={{ margin: '.6rem 0 0' }}>{sugg.note}</div>}
+            <div className="row" style={{ marginTop: '.8rem' }}>
+              <button type="button" className="primary" onClick={() => { setComment(sugg.comment); setSugg(null); }}>Use it</button>
+              <button type="button" className="ghost" onClick={() => setSugg(null)}>Keep mine</button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section style={{ marginTop: '-1rem' }}>
+        <button type="button" className="stepbtn" onClick={() => setGoalsOpen(!goalsOpen)} aria-expanded={goalsOpen}>
+          <span className="step" style={{ margin: 0 }}><span className="n off">3</span><h2>Goals</h2></span>
+          <span className="muted">{goalSummary}</span><span className="spacer" /><span className="muted">{goalsOpen ? '⌃' : '⌄'}</span>
+        </button>
+        {goalsOpen && (
+          <div>
+            {evalGoals.length > 0 && <div className="label" style={{ marginTop: '.4rem' }}>Last month's goals</div>}
+            {evalGoals.map((g) => (
+              <div className="goal" key={g.id}>
+                <div className="row">
+                  <div className="grow"><b style={{ fontWeight: 500 }}>{g.title}</b><div className="muted">{g.measure}</div></div>
+                  <select style={{ width: 'auto' }} value={updates[g.id].status} onChange={(e) => setUpdates({ ...updates, [g.id]: { ...updates[g.id], status: e.target.value } })} aria-label={`Outcome of ${g.title}`}>
+                    {Object.entries(STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </div>
+                <input placeholder="Evidence (optional)" value={updates[g.id].evidence} onChange={(e) => setUpdates({ ...updates, [g.id]: { ...updates[g.id], evidence: e.target.value } })} style={{ marginTop: '.5rem' }} />
+              </div>
+            ))}
+            <div className="label" style={{ marginTop: '1rem' }}>For {monthLabel(nextMonth(month))}: measurable, checked next review</div>
+            {newGoals.map((g, i) => (
+              <div className={`goal ${thinking}`} key={i}>
+                <div className="row">
+                  <input placeholder="Goal" value={g.title} onChange={(e) => setGoal(i, { title: e.target.value })} style={{ flex: 2 }} />
+                  <select style={{ flex: 1 }} value={g.dimension} onChange={(e) => setGoal(i, { dimension: e.target.value })} aria-label="Goal area">
+                    {DIMS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  </select>
+                  <button type="button" className="x" title="Remove goal" onClick={() => setNewGoals(newGoals.filter((_, j) => j !== i))}>×</button>
+                </div>
+                <input placeholder="How success is measured (a number, count or yes/no)" value={g.measure} onChange={(e) => setGoal(i, { measure: e.target.value })} style={{ marginTop: '.5rem' }} />
+              </div>
+            ))}
+            {newGoals.length < 3 && <button type="button" className="ghost" onClick={() => setNewGoals([...newGoals, { title: '', measure: '', dimension: 'output_quality' }])}>+ Add goal</button>}
+          </div>
+        )}
+      </section>
+
+      {error && <div className="err">{error}</div>}
+      <div className="row" style={{ marginTop: '-.8rem' }}>
+        <button className="primary" disabled={!complete || !comment.trim() || !!busy}>{busy === 'save' ? 'Saving…' : existing ? 'Update review' : 'Submit review'}</button>
+        <button type="button" className="ghost" disabled={!complete || !comment.trim() || !!busy} onClick={recheck}>{busy === 'check' ? 'Checking…' : 'Re-check'}</button>
+        {!complete && <span className="muted">Set all three scores to submit</span>}
+      </div>
+      {toast && <div className="toast" role="status">{toast}</div>}
+    </form>
+  );
+}
