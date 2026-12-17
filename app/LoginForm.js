@@ -31,10 +31,9 @@ export default function LoginForm({ employees }) {
         {error && <div className="err">{error}</div>}
         <button className="primary" style={{ padding: '.8rem' }} disabled={busy}>Continue</button>
         <div className="muted">Try a demo:{' '}
-          <button type="button" className="link" disabled={busy} onClick={() => signIn('manager', 'manager123')}>Demo: Manager</button>{' · '}
+          <button type="button" className="link" disabled={busy} onClick={() => signIn('manager', 'manager123')}>Demo: Manager (Maya)</button>{' · '}
           <button type="button" className="link" disabled={busy} onClick={() => signIn('priya', 'welcome123')}>Demo: Employee (Priya)</button>
         </div>
-        <div className="hint"><b>60-second tour:</b> sign in as the manager → Arjun → <i>Build from notes</i> → Radar → <i>Analyse</i>; then sign in as Priya to see the employee side.</div>
       </form>
     </div>
   );

@@ -14,10 +14,11 @@ export default function Shell({ name, items = [], active, onSelect, onProfile, c
           <nav className="tabs">
             {items.map((it) => <button key={it.key} className={active === it.key ? 'on' : ''} onClick={() => onSelect?.(it.key)}>{it.label}</button>)}
           </nav>
+          {onProfile && <button className={`whobtn ${active === 'profile' ? 'on' : ''}`} onClick={onProfile} title="Your profile">{who}</button>}
         </div>
         <div className="r">
-          {onProfile ? <button className={`whobtn ${active === 'profile' ? 'on' : ''}`} onClick={onProfile} title="Your profile">{who}</button> : who}
-          <button className="ghost" onClick={async () => { await fetch('/api/logout', { method: 'POST' }); clearAll(); router.push('/'); router.refresh(); }}>Log out</button>
+          {!onProfile && who}
+          <button className="ghost logout" onClick={async () => { await fetch('/api/logout', { method: 'POST' }); clearAll(); router.push('/'); router.refresh(); }}>Log out</button>
         </div>
       </header>
       <main className="page">{children}</main>

@@ -1,5 +1,3 @@
-**Try it in 60 seconds:** open the live link → **Demo: Manager** → **Build from notes** (open **Why?** to see the exact notes behind a score) → **Radar** → **Analyse** → log out → **Demo: Employee (Priya)**.
-
 # Why I used AI this way
 
 My first idea was an AI that rewrites comments and summarises an employee's history. I dropped it: a manager can rephrase their own words in seconds, and an employee can read four months of feedback unaided. I kept one test: **does the AI use data a person can't easily hold in their head, or remove work they do by hand?**

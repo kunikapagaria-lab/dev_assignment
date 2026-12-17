@@ -76,10 +76,6 @@ export default function ManagerClient({ me, employees, reviews, notes, goals }) 
               </div>
               <p className="muted">Monthly reviews · {done.size} of {employees.length} done</p>
             </div>
-            <button type="button" className="mchip" onClick={() => setView('profile')} title="Your profile">
-              <Avatar name={me.name} />
-              <span><b>{me.name}</b><small>Manager</small></span>
-            </button>
           </header>
 
           <div className="rgrid">
@@ -111,7 +107,6 @@ export default function ManagerClient({ me, employees, reviews, notes, goals }) 
                 </button>
               ))}
               {shown.length === 0 && <div className="muted" style={{ padding: '.6rem .85rem' }}>{q ? `No one matches “${q}”.` : 'Nobody in this list.'}</div>}
-              <div className="legend" aria-label="Status key"><span><i className="st done" /> Reviewed</span><span><i className="st notes" /> Notes waiting</span><span><i className="st" /> Not started</span></div>
             </nav>
 
             <div className="col">

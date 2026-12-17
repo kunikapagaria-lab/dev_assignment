@@ -107,7 +107,7 @@ export default function Radar({ userId, employees, reviews, goals, onOpen }) {
           </div>
           {error && <div className="err">{error}</div>}
           {busy && <div className="shimmer" style={{ height: 120, background: 'var(--line)' }} />}
-          {!data && !busy && !error && <div className="ins"><span className="muted">Analyse checks every saved review and goal up to this month, then ranks who needs attention and suggests what to do. Facts are computed in code; the AI only prioritises.</span></div>}
+          {!data && !busy && !error && <div className="ins"><span className="muted">Analyse ranks who needs attention.</span></div>}
           {data && (
             <>
               {data.source === 'rules' && <div className="flag info">{data.notice}</div>}

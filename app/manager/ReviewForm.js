@@ -123,7 +123,7 @@ export default function ReviewForm({ userId, emp, month, reviews, notes, goals, 
 
         {restored && (
           <div className="flag info">
-            <span className="grow">Restored your unsaved draft for {monthLabel(month)}.</span>
+            <span className="grow">Draft restored.</span>
             <button type="button" className="link" onClick={discardDraft}>Discard</button>
           </div>
         )}
@@ -152,7 +152,7 @@ export default function ReviewForm({ userId, emp, month, reviews, notes, goals, 
           </div>
         )}
 
-        {ai?.applied && <div className="aitag"><Icon name="sparkle" /> AI draft: check the scores and comment before submitting. “Why?” quotes the notes behind each score; a score with no evidence is left for you to choose.</div>}
+        {ai?.applied && <div className="aitag"><Icon name="sparkle" /> AI draft. Check before submitting.</div>}
         {ai?.flags?.map((f, i) => (
           <div className="flag" key={i}>
             <span className="grow"><b>{f.type}:</b> {f.message}</span>
@@ -180,7 +180,7 @@ export default function ReviewForm({ userId, emp, month, reviews, notes, goals, 
                   {e.quotes?.map((q, j) => <blockquote key={j}><span>{q.date}</span> {q.note}</blockquote>)}
                 </div>
               ))}
-              {!scores[k] && ai?.missing?.includes(k) && <div className="ev none">No evidence in this month’s notes. Choose this score yourself.</div>}
+              {!scores[k] && ai?.missing?.includes(k) && <div className="ev none">No evidence in notes. Your call.</div>}
             </div>
           ))}
         </div>
@@ -193,7 +193,7 @@ export default function ReviewForm({ userId, emp, month, reviews, notes, goals, 
           <button type="button" className="ai" disabled={comment.trim().length < 5 || !!busy} onClick={() => rewrite('expand')} title={comment.trim().length < 5 ? 'Write a few words first' : 'Expand your draft using your notes'}>
             <Icon name="sparkle" />{busy === 'expand' ? 'Adding detail…' : 'Make detailed'}
           </button>
-          <span className="muted">Works on what you&apos;ve written, with or without notes.</span>
+          
         </div>
         {sugg && (
           <div className="sugg">
@@ -249,7 +249,7 @@ export default function ReviewForm({ userId, emp, month, reviews, notes, goals, 
       <div className="row" style={{ marginTop: '-.8rem' }}>
         <button className="primary" disabled={!complete || !comment.trim() || !!busy}>{busy === 'save' ? 'Saving…' : existing ? 'Update review' : 'Submit review'}</button>
         <button type="button" className="ai" disabled={!complete || !comment.trim() || !!busy} onClick={recheck} title={complete && comment.trim() ? 'Compare your scores, comment and history for contradictions' : 'Set all scores and write a comment first'}><Icon name="sparkle" />{busy === 'check' ? 'Checking…' : 'AI consistency check'}</button>
-        {!complete ? <span className="muted">Set all three scores to submit</span> : !comment.trim() && <span className="muted">Write a comment to submit</span>}
+        {!complete ? <span className="muted">Add all 3 scores</span> : !comment.trim() && <span className="muted">Add a comment</span>}
       </div>
     </form>
   );
