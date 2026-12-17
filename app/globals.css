@@ -54,6 +54,11 @@ textarea { resize:vertical; min-height:110px; line-height:1.65; color:var(--ink2
 .login { min-height:100vh; display:grid; place-items:center; padding:1.5rem }
 .login form { width:100%; max-width:340px; display:flex; flex-direction:column; gap:1.1rem }
 .login h1 { margin:.8rem 0 .2rem; font-size:1.9rem }
+.spin { display:inline-block; width:.95em; height:.95em; margin-right:.5em; vertical-align:-.12em; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin .7s linear infinite }
+@keyframes spin { to { transform:rotate(360deg) } }
+@media (prefers-reduced-motion: reduce){ .spin { animation-duration:2s } }
+button.link.working:disabled { opacity:1; cursor:progress }
+.signin:disabled { opacity:1; background:#34363e; border-color:#34363e; cursor:progress }
 .link { border:0; background:none; padding:0; color:var(--accent); font-weight:500 } .link:hover:not(:disabled) { text-decoration:underline }
 
 /* employee */
