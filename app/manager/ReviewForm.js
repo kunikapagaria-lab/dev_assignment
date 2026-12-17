@@ -180,7 +180,7 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
           <button type="button" className="ai" disabled={comment.trim().length < 5 || !!busy} onClick={() => rewrite('expand')}>
             <Icon name="sparkle" />{busy === 'expand' ? 'Expanding…' : 'Make longer'}
           </button>
-          <span className="muted">Works on what you've written, with or without notes.</span>
+          <span className="muted">Works on what you&apos;ve written, with or without notes.</span>
         </div>
         {sugg && (
           <div className="sugg">
@@ -202,7 +202,7 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
         </button>
         {goalsOpen && (
           <div>
-            {evalGoals.length > 0 && <div className="label" style={{ marginTop: '.4rem' }}>Last month's goals</div>}
+            {evalGoals.length > 0 && <div className="label" style={{ marginTop: '.4rem' }}>Last month&apos;s goals</div>}
             {evalGoals.map((g) => (
               <div className="goal" key={g.id}>
                 <div className="row">

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Shell from '@/components/Shell';
 import { Avatar, DIMS, avg, tone } from '@/components/ScoreBars';
 import { currentMonth, monthLabel, shiftMonth } from '@/lib/dates';
@@ -26,8 +26,8 @@ export default function ManagerClient({ me, employees, reviews, notes, goals }) 
   const [searching, setSearching] = useState(false);
   const [q, setQ] = useState('');
   const searchRef = useRef(null);
-  const [mounted, setMounted] = useState(false); // the review form reads saved drafts from this browser
-  useEffect(() => setMounted(true), []);
+  // false while server-rendering, true in the browser: the review form reads saved drafts from localStorage
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
 
   const emp = employees.find((e) => e.id === empId);
   const history = useMemo(() => reviews.filter((r) => r.employee_id === empId), [reviews, empId]);
