@@ -2,10 +2,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { DIMS, Delta, Icon, avg, dimTone } from '@/components/ScoreBars';
 import { currentMonth, monthLabel, shiftMonth } from '@/lib/dates';
+import { TTL, hashOf, keyFor, load, save } from '@/lib/localstore';
 
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
-export default function Radar({ employees, reviews, goals, onOpen }) {
+export default function Radar({ userId, employees, reviews, goals, onOpen }) {
   const [month, setMonth] = useState(currentMonth());
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -13,15 +14,17 @@ export default function Radar({ employees, reviews, goals, onOpen }) {
   const [sort, setSort] = useState('name');
 
   // Saved AI results are reused while the underlying data hasn't changed.
+  // Cached results are keyed to a hash of every review (scores and comment) and goal the analysis
+  // can see, so editing anything invalidates them. They are per user and expire after a day.
   const signature = useMemo(() => {
-    const upto = reviews.filter((r) => r.month.slice(0, 7) <= month);
-    return `${month}:${upto.length}:${upto.map((r) => r.id).sort().slice(-5).join(',')}:${goals.filter((g) => g.status !== 'open').length}`;
+    const upto = reviews.filter((r) => r.month.slice(0, 7) <= month).map((r) => [r.id, r.output_quality, r.attendance, r.teamwork, r.comment]);
+    const gs = goals.filter((g) => g.set_in_month.slice(0, 7) <= month).map((g) => [g.id, g.status, g.due_month]);
+    return hashOf(JSON.stringify([month, upto, gs]));
   }, [reviews, goals, month]);
-  const cacheKey = `radar:${month}`;
+  const cacheKey = keyFor(userId, 'radar', month);
   useEffect(() => {
-    let hit = null;
-    try { const c = JSON.parse(localStorage.getItem(cacheKey)); if (c?.sig === signature) hit = c.data; } catch {}
-    setData(hit); // eslint-disable-line react-hooks/set-state-in-effect
+    const c = load(cacheKey);
+    setData(c?.sig === signature ? c.data : null); // eslint-disable-line react-hooks/set-state-in-effect
   }, [cacheKey, signature]);
 
   const go = (d) => { setMonth((m) => shiftMonth(m, d)); setData(null); setError(''); };
@@ -38,10 +41,12 @@ export default function Radar({ employees, reviews, goals, onOpen }) {
       return { e, cur, prev, delta: cur && prev ? avg(cur) - avg(prev) : null, gap: !!(prev && m(prev) !== shiftMonth(month, -1)) };
     });
     const teamAvg = mean(inMonth.map(avg));
-    const prevAvg = mean(prevMonthReviews.map(avg));
+    // Compare like with like: only people reviewed in both months.
+    const both = inMonth.map((c) => ({ c, p: prevMonthReviews.find((p) => p.employee_id === c.employee_id) })).filter((x) => x.p);
+    const sameDelta = both.length ? mean(both.map((x) => avg(x.c) - avg(x.p))) : null;
     return {
-      rows, reviewed: inMonth.length, teamAvg, teamDelta: teamAvg !== null && prevAvg !== null ? teamAvg - prevAvg : null,
-      metRate: judged.length ? Math.round((judged.filter((g) => g.status === 'met').length / judged.length) * 100) : null,
+      rows, reviewed: inMonth.length, teamAvg, teamDelta: sameDelta, comparable: both.length,
+      goalsMet: judged.filter((g) => g.status === 'met').length, goalsJudged: judged.length,
       pending: rows.filter((r) => !r.cur).map((r) => r.e.name.split(' ')[0]),
     };
   }, [reviews, goals, employees, month]);
@@ -61,7 +66,7 @@ export default function Radar({ employees, reviews, goals, onOpen }) {
     setBusy(true); setError('');
     const res = await fetch('/api/ai/radar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ month }) });
     const j = await res.json();
-    if (!res.ok) setError(j.error); else { setData(j); try { if (j.source === 'ai') localStorage.setItem(cacheKey, JSON.stringify({ sig: signature, data: j })); } catch {} }
+    if (!res.ok) setError(j.error); else { setData(j); if (j.source === 'ai') save(cacheKey, { sig: signature, data: j }, TTL.radar); }
     setBusy(false);
   }
 
@@ -76,14 +81,13 @@ export default function Radar({ employees, reviews, goals, onOpen }) {
         </div>
         <p className="muted" style={{ marginTop: '.5rem', display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
           <span>Team · {stats.reviewed} of {employees.length} reviewed</span>
-          {stats.teamAvg !== null && <><span>· average {stats.teamAvg.toFixed(1)}</span><Delta d={stats.teamDelta} label=" vs last month" /></>}
-          {stats.metRate !== null && stats.reviewed > 0 && <span>· {stats.metRate}% of goals due so far were met</span>}
+          {stats.teamAvg !== null && <><span>· average {stats.teamAvg.toFixed(1)} among those reviewed</span>{stats.comparable > 0 && <Delta d={stats.teamDelta} label={` vs last month (same ${stats.comparable} people)`} />}</>}
+          {stats.goalsJudged > 0 && stats.reviewed > 0 && <span>· {stats.goalsMet} of {stats.goalsJudged} goals due so far were met</span>}
         </p>
       </div>
 
       <div className="twocol">
         <div className="heat">
-          <div className="row" style={{ paddingBottom: '.6rem' }}><label className="muted" htmlFor="rsort">Sort by</label><select id="rsort" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value)}><option value="name">Name</option><option value="lowest">Lowest average</option><option value="drop">Biggest drop</option><option value="unreviewed">Not reviewed first</option></select></div>
           <div className="row" style={{ paddingBottom: '.6rem' }}><label className="muted" htmlFor="rsort">Sort by</label><select id="rsort" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value)}><option value="name">Name</option><option value="lowest">Lowest average</option><option value="drop">Biggest drop</option><option value="unreviewed">Not reviewed first</option></select></div>
           <div className="hrow head"><span>Scores</span>{DIMS.map(([k, l]) => <span key={k}>{l.split(' ')[0]}</span>)}<span>Avg</span></div>
           {stats.reviewed === 0 && <div className="emptybox" style={{ margin: '.4rem 0' }}>No reviews saved for {monthLabel(month)} yet.</div>}
@@ -103,7 +107,7 @@ export default function Radar({ employees, reviews, goals, onOpen }) {
           </div>
           {error && <div className="err">{error}</div>}
           {busy && <div className="shimmer" style={{ height: 120, background: 'var(--line)' }} />}
-          {!data && !busy && !error && <div className="ins"><span className="muted">Analyse reads every review, note and goal up to this month and points out trends and who needs attention.</span></div>}
+          {!data && !busy && !error && <div className="ins"><span className="muted">Analyse checks every saved review and goal up to this month, then ranks who needs attention and suggests what to do. Facts are computed in code; the AI only prioritises.</span></div>}
           {data && (
             <>
               {data.source === 'rules' && <div className="flag info">{data.notice}</div>}

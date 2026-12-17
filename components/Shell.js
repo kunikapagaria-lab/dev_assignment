@@ -1,6 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { Avatar } from './ScoreBars';
+import { clearAll } from '@/lib/localstore';
 
 export default function Shell({ name, items = [], active, onSelect, onProfile, children }) {
   const router = useRouter();
@@ -16,7 +17,7 @@ export default function Shell({ name, items = [], active, onSelect, onProfile, c
         </div>
         <div className="r">
           {onProfile ? <button className={`whobtn ${active === 'profile' ? 'on' : ''}`} onClick={onProfile} title="Your profile">{who}</button> : who}
-          <button className="ghost" onClick={async () => { await fetch('/api/logout', { method: 'POST' }); router.push('/'); router.refresh(); }}>Log out</button>
+          <button className="ghost" onClick={async () => { await fetch('/api/logout', { method: 'POST' }); clearAll(); router.push('/'); router.refresh(); }}>Log out</button>
         </div>
       </header>
       <main className="page">{children}</main>

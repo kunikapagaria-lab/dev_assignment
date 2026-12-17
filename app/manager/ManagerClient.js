@@ -62,7 +62,7 @@ export default function ManagerClient({ me, employees, reviews, notes, goals }) 
   return (
     <Shell name={me.name} items={NAV} active={view} onSelect={setView} onProfile={() => setView('profile')}>
       {view === 'radar' ? (
-        <Radar employees={employees} reviews={reviews} goals={goals} onOpen={openEmployee} />
+        <Radar userId={me.id} employees={employees} reviews={reviews} goals={goals} onOpen={openEmployee} />
       ) : view === 'profile' ? (
         <Profile me={me} employees={employees} reviews={reviews} notes={notes} goals={goals} onOpen={openEmployee} />
       ) : (
