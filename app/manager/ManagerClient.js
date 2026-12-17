@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Shell from '@/components/Shell';
 import { Avatar, DIMS, avg, tone } from '@/components/ScoreBars';
 import { currentMonth, monthLabel, shiftMonth } from '@/lib/dates';
@@ -25,6 +25,8 @@ export default function ManagerClient({ me, employees, reviews, notes, goals }) 
   const [month, setMonth] = useState(currentMonth());
   const [searching, setSearching] = useState(false);
   const [q, setQ] = useState('');
+  const [filter, setFilter] = useState('all'); // all | todo | notes
+  const [toast, setToast] = useState('');
   const searchRef = useRef(null);
   // false while server-rendering, true in the browser: the review form reads saved drafts from localStorage
   const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
@@ -38,7 +40,20 @@ export default function ManagerClient({ me, employees, reviews, notes, goals }) 
     notes.filter((n) => n.noted_on.slice(0, 7) === month).forEach((n) => { c[n.employee_id] = (c[n.employee_id] || 0) + 1; });
     return c;
   }, [notes, month]);
-  const shown = employees.filter((e) => e.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = employees.filter((e) => e.name.toLowerCase().includes(q.trim().toLowerCase())
+    && (filter === 'all' || (filter === 'todo' && !done.has(e.id)) || (filter === 'notes' && !done.has(e.id) && noteCount[e.id])));
+  const todo = employees.length - done.size;
+
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 3500); return () => clearTimeout(t); }, [toast]);
+
+  // After a first-time submit, move on to the next person who still needs a review.
+  function onSaved(wasUpdate) {
+    const finished = new Set([...done, empId]);
+    const next = employees.find((e) => !finished.has(e.id) && noteCount[e.id]) || employees.find((e) => !finished.has(e.id));
+    if (wasUpdate || !next) { setToast(`Review for ${emp.name} saved${!next && !wasUpdate ? '. Everyone is reviewed for this month.' : ''}`); return; }
+    setToast(`Review for ${emp.name} saved. Next: ${next.name}`);
+    setEmp(next.id);
+  }
 
   const openSearch = () => { setSearching(true); setTimeout(() => searchRef.current?.focus(), 0); };
   const closeSearch = () => { setSearching(false); setQ(''); };
@@ -83,6 +98,11 @@ export default function ManagerClient({ me, employees, reviews, notes, goals }) 
                   </>
                 )}
               </div>
+              <div className="chips" role="group" aria-label="Filter team">
+                {[['all', 'All'], ['todo', `To do ${todo}`], ['notes', 'Has notes']].map(([k, l]) => (
+                  <button type="button" key={k} aria-pressed={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>
+                ))}
+              </div>
               {shown.map((e) => (
                 <button key={e.id} className={e.id === empId ? 'on' : ''} onClick={() => setEmp(e.id)} aria-current={e.id === empId}>
                   <Avatar name={e.name} />
@@ -90,7 +110,8 @@ export default function ManagerClient({ me, employees, reviews, notes, goals }) 
                   <span className={`st ${done.has(e.id) ? 'done' : noteCount[e.id] ? 'notes' : ''}`} title={done.has(e.id) ? 'Reviewed' : noteCount[e.id] ? `${noteCount[e.id]} notes, not yet reviewed` : 'Not reviewed'} />
                 </button>
               ))}
-              {shown.length === 0 && <div className="muted" style={{ padding: '.6rem .85rem' }}>No one matches “{q}”.</div>}
+              {shown.length === 0 && <div className="muted" style={{ padding: '.6rem .85rem' }}>{q ? `No one matches “${q}”.` : 'Nobody in this list.'}</div>}
+              <div className="legend" aria-label="Status key"><span><i className="st done" /> Reviewed</span><span><i className="st notes" /> Notes waiting</span><span><i className="st" /> Not started</span></div>
             </nav>
 
             <div className="col">
@@ -114,7 +135,7 @@ export default function ManagerClient({ me, employees, reviews, notes, goals }) 
               )}
 
               <NotesCard employeeId={empId} month={month} notes={notes.filter((n) => n.employee_id === empId && n.noted_on.slice(0, 7) === month)} />
-              {mounted && <ReviewForm key={`${empId}-${month}`} emp={emp} month={month} reviews={reviews} notes={notes} goals={goals.filter((g) => g.employee_id === empId)} />}
+              {mounted && <ReviewForm key={`${empId}-${month}`} emp={emp} month={month} reviews={reviews} notes={notes} goals={goals.filter((g) => g.employee_id === empId)} onSaved={onSaved} />}
 
               <details className="fold" style={{ marginTop: '-1.6rem' }}>
                 <summary>All past reviews{history.length ? ` (${history.length})` : ''}</summary>
@@ -132,6 +153,7 @@ export default function ManagerClient({ me, employees, reviews, notes, goals }) 
           </div>
         </>
       )}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </Shell>
   );
 }

@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { DIMS, Delta, Icon, avg, dimTone } from '@/components/ScoreBars';
 import { currentMonth, monthLabel, shiftMonth } from '@/lib/dates';
 
@@ -10,6 +10,19 @@ export default function Radar({ employees, reviews, goals, onOpen }) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [sort, setSort] = useState('name');
+
+  // Saved AI results are reused while the underlying data hasn't changed.
+  const signature = useMemo(() => {
+    const upto = reviews.filter((r) => r.month.slice(0, 7) <= month);
+    return `${month}:${upto.length}:${upto.map((r) => r.id).sort().slice(-5).join(',')}:${goals.filter((g) => g.status !== 'open').length}`;
+  }, [reviews, goals, month]);
+  const cacheKey = `radar:${month}`;
+  useEffect(() => {
+    let hit = null;
+    try { const c = JSON.parse(localStorage.getItem(cacheKey)); if (c?.sig === signature) hit = c.data; } catch {}
+    setData(hit); // eslint-disable-line react-hooks/set-state-in-effect
+  }, [cacheKey, signature]);
 
   const go = (d) => { setMonth((m) => shiftMonth(m, d)); setData(null); setError(''); };
 
@@ -33,11 +46,22 @@ export default function Radar({ employees, reviews, goals, onOpen }) {
     };
   }, [reviews, goals, employees, month]);
 
+  const rows = useMemo(() => {
+    const list = [...stats.rows];
+    const by = {
+      name: (a, b) => a.e.name.localeCompare(b.e.name),
+      lowest: (a, b) => (a.cur ? avg(a.cur) : 99) - (b.cur ? avg(b.cur) : 99),
+      drop: (a, b) => (a.delta ?? 99) - (b.delta ?? 99),
+      unreviewed: (a, b) => Number(!!a.cur) - Number(!!b.cur) || a.e.name.localeCompare(b.e.name),
+    };
+    return list.sort(by[sort]);
+  }, [stats.rows, sort]);
+
   async function run() {
     setBusy(true); setError('');
     const res = await fetch('/api/ai/radar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ month }) });
     const j = await res.json();
-    if (!res.ok) setError(j.error); else setData(j);
+    if (!res.ok) setError(j.error); else { setData(j); try { if (j.source === 'ai') localStorage.setItem(cacheKey, JSON.stringify({ sig: signature, data: j })); } catch {} }
     setBusy(false);
   }
 
@@ -59,9 +83,11 @@ export default function Radar({ employees, reviews, goals, onOpen }) {
 
       <div className="twocol">
         <div className="heat">
+          <div className="row" style={{ paddingBottom: '.6rem' }}><label className="muted" htmlFor="rsort">Sort by</label><select id="rsort" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value)}><option value="name">Name</option><option value="lowest">Lowest average</option><option value="drop">Biggest drop</option><option value="unreviewed">Not reviewed first</option></select></div>
+          <div className="row" style={{ paddingBottom: '.6rem' }}><label className="muted" htmlFor="rsort">Sort by</label><select id="rsort" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value)}><option value="name">Name</option><option value="lowest">Lowest average</option><option value="drop">Biggest drop</option><option value="unreviewed">Not reviewed first</option></select></div>
           <div className="hrow head"><span>Scores</span>{DIMS.map(([k, l]) => <span key={k}>{l.split(' ')[0]}</span>)}<span>Avg</span></div>
           {stats.reviewed === 0 && <div className="emptybox" style={{ margin: '.4rem 0' }}>No reviews saved for {monthLabel(month)} yet.</div>}
-          {stats.rows.map(({ e, cur, delta, prev, gap }) => (
+          {rows.map(({ e, cur, delta, prev, gap }) => (
             <div className="hrow" key={e.id}>
               <button className="who2" onClick={() => onOpen(e.id)}>{e.name}</button>
               {DIMS.map(([k]) => <span key={k} className={`cell ${cur ? dimTone(cur[k]) : ''}`}>{cur ? cur[k] : '–'}</span>)}
@@ -86,7 +112,7 @@ export default function Radar({ employees, reviews, goals, onOpen }) {
               {data.attention.map((a, i) => (
                 <div className="ins" key={i}>
                   <span className={`d ${a.severity}`} />
-                  <div className="grow"><b style={{ fontWeight: 600 }}>{a.name}</b><p>{a.insight}</p><p style={{ color: 'var(--mute)', marginTop: '.25rem' }}>{a.action}</p></div>
+                  <div className="grow"><b style={{ fontWeight: 600 }}>{a.name}</b> <span className={`sev ${a.severity}`}>{{ high: 'Needs attention', medium: 'Worth a look', positive: 'Doing well' }[a.severity]}</span><p>{a.insight}</p><p style={{ color: 'var(--mute)', marginTop: '.25rem' }}>{a.action}</p></div>
                   <button className="link" onClick={() => onOpen(a.employeeId)}>Open →</button>
                 </div>
               ))}

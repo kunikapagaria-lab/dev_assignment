@@ -7,6 +7,8 @@ export default function NotesCard({ employeeId, month, notes }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [editing, setEditing] = useState(null); // { id, text }
+  const [confirming, setConfirming] = useState(null); // id
 
   async function add(e) {
     e.preventDefault();
@@ -17,8 +19,17 @@ export default function NotesCard({ employeeId, month, notes }) {
     setBusy(false);
   }
   async function remove(id) {
-    await fetch(`/api/notes?id=${id}`, { method: 'DELETE' });
-    router.refresh();
+    const res = await fetch(`/api/notes?id=${id}`, { method: 'DELETE' });
+    setConfirming(null);
+    if (!res.ok) setError((await res.json().catch(() => ({}))).error || 'Could not delete the note.'); else router.refresh();
+  }
+  async function saveEdit(e) {
+    e.preventDefault();
+    if (!editing.text.trim()) return;
+    setError('');
+    const res = await fetch('/api/notes', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing.id, note: editing.text }) });
+    if (!res.ok) { setError((await res.json().catch(() => ({}))).error || 'Could not save the note.'); return; }
+    setEditing(null); router.refresh();
   }
 
   return (
@@ -34,8 +45,25 @@ export default function NotesCard({ employeeId, month, notes }) {
           {notes.map((n) => (
             <li key={n.id}>
               <span className="dt">{new Date(n.noted_on + 'T00:00:00').toLocaleDateString('en', { day: 'numeric', month: 'short' })}</span>
-              <span className="grow">{n.note}</span>
-              <button className="x" title="Delete note" onClick={() => remove(n.id)}>×</button>
+              {editing?.id === n.id ? (
+                <form className="grow addrow" onSubmit={saveEdit}>
+                  <input autoFocus value={editing.text} maxLength={500} onChange={(e) => setEditing({ ...editing, text: e.target.value })} aria-label="Edit note" onKeyDown={(e) => e.key === 'Escape' && setEditing(null)} />
+                  <button className="primary" disabled={!editing.text.trim()}>Save</button>
+                  <button type="button" className="ghost" onClick={() => setEditing(null)}>Cancel</button>
+                </form>
+              ) : confirming === n.id ? (
+                <>
+                  <span className="grow muted">Delete this note?</span>
+                  <button type="button" className="link danger" onClick={() => remove(n.id)}>Delete</button>
+                  <button type="button" className="ghost" onClick={() => setConfirming(null)}>Keep</button>
+                </>
+              ) : (
+                <>
+                  <span className="grow">{n.note}</span>
+                  <button type="button" className="ghost sm" onClick={() => setEditing({ id: n.id, text: n.note })}>Edit</button>
+                  <button type="button" className="x" title="Delete note" aria-label="Delete note" onClick={() => setConfirming(n.id)}>×</button>
+                </>
+              )}
             </li>
           ))}
         </ul>

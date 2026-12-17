@@ -1,5 +1,5 @@
 :root {
-  --bg:#fafaf8; --ink:#1b1c20; --ink2:#3b3e4a; --mute:#8a8d99; --line:#ecece6; --line2:#e4e4de;
+  --bg:#fafaf8; --ink:#1b1c20; --ink2:#3b3e4a; --mute:#6b6e7b; --line:#ecece6; --line2:#e4e4de;
   --accent:#4f46e5; --accent-soft:#eeedfc;
   --good:#2f9e6e; --good-soft:#e6f4ec; --good-ink:#2b8a5e; --mid:#6b7590; --mid-soft:#eef0f4; --bad:#d9534f; --bad-soft:#fbe9e9; --bad-ink:#c0443f; --warn:#e0a526; --warn-soft:#fdf3dc; --warn-ink:#7a4a05;
 }
@@ -179,5 +179,23 @@ button.stepbtn { width:100%; display:flex; align-items:center; gap:.7rem; border
 .tl .mo { width:92px }
 
 .ev blockquote { margin:.35rem 0 0; padding-left:.6rem; border-left:2px solid #c9c6f4; color:var(--ink); font-size:.8rem }
-.ev blockquote span { color:var(--muted); margin-right:.3rem }
-.ev.none { color:var(--muted); background:#f3f2ee }
+.ev blockquote span { color:var(--mute); margin-right:.3rem }
+.ev.none { color:var(--mute); background:#f3f2ee }
+
+/* UX polish */
+.chips { display:flex; gap:.35rem; padding:0 .3rem .6rem; flex-wrap:wrap }
+.chips button { width:auto !important; flex:none; padding:.2rem .6rem !important; border-radius:999px; font-size:.76rem; border:1px solid var(--line2); background:#fff; color:var(--mute); font-weight:500; gap:0 }
+.chips button.on { background:var(--ink); border-color:var(--ink); color:#fff }
+.legend { display:flex; gap:.9rem; flex-wrap:wrap; padding:.8rem .85rem 0; color:var(--mute); font-size:.74rem }
+.legend span { display:inline-flex; align-items:center; gap:.35rem } .legend .st { display:inline-block; width:7px; height:7px; border-radius:50%; border:1px solid #d4d4cc } .legend .st.done { background:var(--good); border-color:var(--good) } .legend .st.notes { background:var(--warn); border-color:var(--warn) }
+.rubric { color:var(--mute); font-size:.78rem; margin:-.3rem 0 .9rem }
+button.x { min-width:32px; min-height:32px }
+button.ghost.sm { font-size:.8rem; padding:.2rem .5rem } button.link.danger { color:var(--bad-ink) }
+.sev { font-size:.74rem; font-weight:500; margin-left:.4rem; color:var(--mute) } .sev.high { color:var(--bad-ink) } .sev.medium { color:var(--warn-ink) } .sev.positive { color:var(--good-ink) }
+.notes li .addrow { margin:0 }
+@media (max-width:480px){
+  .dots { gap:.3rem } .dots button { width:32px; height:32px }
+  .srow { flex-wrap:wrap } .ev { margin-left:0 }
+  .hrow { grid-template-columns:96px repeat(3,1fr) 52px; gap:4px } .hrow .who2 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .monthnav h1 { font-size:1.5rem } .mhead { flex-wrap:wrap; gap:.8rem } .toast { left:1rem; right:1rem }
+}

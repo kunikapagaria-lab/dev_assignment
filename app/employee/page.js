@@ -96,7 +96,7 @@ export default async function EmployeePage() {
                   <div className="list">
                     {active.map((g) => (
                       <div className="pgoal" key={g.id}>
-                        <span className="sdot" /><div><div>{g.title}</div><div className="muted">{g.measure} · due {monthLabel(g.due_month)}</div></div>
+                        <span className="sdot" /><div><div>{g.title}</div><div className="muted">{g.measure} · {({ output_quality: 'Output quality', attendance: 'Attendance', teamwork: 'Teamwork' })[g.dimension]} · due {monthLabel(g.due_month)}</div></div>
                       </div>
                     ))}
                   </div>

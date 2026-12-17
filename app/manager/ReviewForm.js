@@ -19,7 +19,7 @@ function loadDraft(key) {
   try { return JSON.parse(localStorage.getItem(key)) || null; } catch { return null; }
 }
 
-export default function ReviewForm({ emp, month, reviews, notes, goals }) {
+export default function ReviewForm({ emp, month, reviews, notes, goals, onSaved }) {
   const router = useRouter();
   const key = `draft:${emp.id}:${month}`;
   const existing = reviews.find((r) => r.employee_id === emp.id && r.month.slice(0, 7) === month);
@@ -45,10 +45,7 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
   const [goalsOpen, setGoalsOpen] = useState(evalGoals.length > 0 || newGoals.length > 0);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const [toast, setToast] = useState('');
   const [sugg, setSugg] = useState(null);
-
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 3200); return () => clearTimeout(t); }, [toast]);
 
   // Keep unsaved work: store a draft whenever the form differs from what is saved.
   const baseline = JSON.stringify(saved);
@@ -105,8 +102,8 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
       await post('/api/reviews', { ...base, comment, ...scores, goal_updates: Object.entries(updates).map(([id, u]) => ({ id, ...u })), new_goals: newGoals });
       try { localStorage.removeItem(key); } catch {}
       setRestored(false); setAi(null);
-      setToast(`Review for ${emp.name} saved`);
       router.refresh();
+      onSaved?.(!!existing);
     } catch (e) { setError(e.message); }
     setBusy('');
   }
@@ -120,10 +117,14 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
         <div className="step">
           <span className="n">2</span><h2>Review</h2>
           <span className="spacer" />
-          <button type="button" className="ai" disabled={!monthNotes.length || !!busy} onClick={assemble}>
+          <button type="button" className="ai" disabled={!monthNotes.length || !!busy} onClick={assemble} title={monthNotes.length ? 'Proposes scores, a comment and goals from your notes. You review everything.' : 'Add at least one note first. The AI works from your observations.'}>
             <Icon name="sparkle" />{busy === 'assemble' ? 'Reading your notes…' : `Build from ${monthNotes.length} note${monthNotes.length === 1 ? '' : 's'}`}
           </button>
         </div>
+
+        <p className="rubric">1 serious problem · 2 below expectations · 3 meets expectations · 4 strong · 5 exceptional</p>
+
+        <p className="rubric">1 serious problem · 2 below expectations · 3 meets expectations · 4 strong · 5 exceptional</p>
 
         {restored && (
           <div className="flag info">
@@ -180,10 +181,10 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
 
         <textarea className={thinking} value={comment} onChange={(e) => setComment(e.target.value)} required placeholder={`A few lines for ${emp.name.split(' ')[0]}`} aria-label="Comment" />
         <div className="row" style={{ marginTop: '.6rem' }}>
-          <button type="button" className="ai" disabled={comment.trim().length < 5 || !!busy} onClick={() => rewrite('improve')}>
+          <button type="button" className="ai" disabled={comment.trim().length < 5 || !!busy} onClick={() => rewrite('improve')} title={comment.trim().length < 5 ? 'Write a few words first' : 'Rewrite your draft more clearly'}>
             <Icon name="sparkle" />{busy === 'improve' ? 'Improving…' : 'Improve'}
           </button>
-          <button type="button" className="ai" disabled={comment.trim().length < 5 || !!busy} onClick={() => rewrite('expand')}>
+          <button type="button" className="ai" disabled={comment.trim().length < 5 || !!busy} onClick={() => rewrite('expand')} title={comment.trim().length < 5 ? 'Write a few words first' : 'Expand your draft using your notes'}>
             <Icon name="sparkle" />{busy === 'expand' ? 'Expanding…' : 'Make longer'}
           </button>
           <span className="muted">Works on what you&apos;ve written, with or without notes.</span>
@@ -228,7 +229,7 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
                   <select style={{ flex: 1 }} value={g.dimension} onChange={(e) => setGoal(i, { dimension: e.target.value })} aria-label="Goal area">
                     {DIMS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                   </select>
-                  <button type="button" className="x" title="Remove goal" onClick={() => setNewGoals(newGoals.filter((_, j) => j !== i))}>×</button>
+                  <button type="button" className="x" title="Remove goal" aria-label="Remove goal" onClick={() => setNewGoals(newGoals.filter((_, j) => j !== i))}>×</button>
                 </div>
                 <input placeholder="How success is measured (a number, count or yes/no)" value={g.measure} onChange={(e) => setGoal(i, { measure: e.target.value })} style={{ marginTop: '.5rem' }} />
               </div>
@@ -241,10 +242,9 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
       {error && <div className="err">{error}</div>}
       <div className="row" style={{ marginTop: '-.8rem' }}>
         <button className="primary" disabled={!complete || !comment.trim() || !!busy}>{busy === 'save' ? 'Saving…' : existing ? 'Update review' : 'Submit review'}</button>
-        <button type="button" className="ghost" disabled={!complete || !comment.trim() || !!busy} onClick={recheck}>{busy === 'check' ? 'Checking…' : 'Re-check'}</button>
-        {!complete && <span className="muted">Set all three scores to submit</span>}
+        <button type="button" className="ai" disabled={!complete || !comment.trim() || !!busy} onClick={recheck} title={complete && comment.trim() ? 'Compare your scores, comment and history for contradictions' : 'Set all scores and write a comment first'}><Icon name="sparkle" />{busy === 'check' ? 'Checking…' : 'AI consistency check'}</button>
+        {!complete ? <span className="muted">Set all three scores to submit</span> : !comment.trim() && <span className="muted">Write a comment to submit</span>}
       </div>
-      {toast && <div className="toast" role="status">{toast}</div>}
     </form>
   );
 }
