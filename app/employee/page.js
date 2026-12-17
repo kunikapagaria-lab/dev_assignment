@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/session';
 import { reviewsFor, goalsFor } from '@/lib/supabase';
-import { monthLabel } from '@/lib/dates';
+import { currentMonth, monthLabel } from '@/lib/dates';
 import Shell from '@/components/Shell';
 import { Avatar, DIMS, Delta, avg, tone } from '@/components/ScoreBars';
 
@@ -22,7 +22,16 @@ export default async function EmployeePage() {
   const latest = reviews[0], prev = reviews[1];
   const first = reviews[reviews.length - 1];
   const active = goals.filter((g) => g.status === 'open');
-  const resolvedFor = (month) => goals.filter((g) => g.status !== 'open' && g.due_month.slice(0, 7) === month.slice(0, 7));
+  // A goal's outcome is recorded at the first review on or after its due month, which is
+  // later than the due month itself if that month was skipped, so attach it there.
+  const oldestFirst = [...reviews].reverse();
+  const judgedAt = {};
+  goals.filter((g) => g.status !== 'open').forEach((g) => {
+    const at = oldestFirst.find((r) => r.month.slice(0, 7) >= g.due_month.slice(0, 7));
+    if (at) (judgedAt[at.id] ||= []).push(g);
+  });
+  const resolvedFor = (review) => judgedAt[review.id] || [];
+  const overdue = (g) => g.due_month.slice(0, 7) < currentMonth();
 
   return (
     <Shell name={me.name}>
@@ -65,7 +74,7 @@ export default async function EmployeePage() {
                     </summary>
                     <div className="body">
                       <p>{r.comment}</p>
-                      {resolvedFor(r.month).map((g) => (
+                      {resolvedFor(r).map((g) => (
                         <div className="goalres" key={g.id}>
                           <span className={`sdot ${g.status}`} />
                           <span><b>{g.title}</b>: {STATUS[g.status].toLowerCase()}{g.evidence ? `. ${g.evidence}` : ''}</span>
@@ -96,7 +105,7 @@ export default async function EmployeePage() {
                   <div className="list">
                     {active.map((g) => (
                       <div className="pgoal" key={g.id}>
-                        <span className="sdot" /><div><div>{g.title}</div><div className="muted">{g.measure} · {({ output_quality: 'Output quality', attendance: 'Attendance', teamwork: 'Teamwork' })[g.dimension]} · due {monthLabel(g.due_month)}</div></div>
+                        <span className="sdot" /><div><div>{g.title}</div><div className="muted">{g.measure} · {({ output_quality: 'Output quality', attendance: 'Attendance', teamwork: 'Teamwork' })[g.dimension]} · {overdue(g) ? `overdue since ${monthLabel(g.due_month)}` : `due ${monthLabel(g.due_month)}`}</div></div>
                       </div>
                     ))}
                   </div>
