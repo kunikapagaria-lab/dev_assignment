@@ -18,6 +18,19 @@ The login page also has one-click demo links. The demo is shared and editable, s
 3. Open **Radar**: heatmap by month (month picker, sortable), then **Analyse** for AI insights on trends and who needs attention.
 4. Log out and click **Demo: Employee (Priya)** to see her profile, goals and score timeline.
 
+## Screenshots
+**Manager: a review built from notes.** Each proposed score can be opened with **Why?** to show the exact dated note behind it. Trend flags are calculated in code.
+
+![Manager review built from notes, with Why? open on the Attendance score](docs/screenshots/manager-review.png)
+
+**Radar and Ask Radar.** The heatmap by month, and a plain-language question answered from the saved data, with what was understood and who was left out.
+
+![Radar with an Ask Radar answer to "Who improved most since September?"](docs/screenshots/radar.png)
+
+**Employee: score timeline and goals.**
+
+![Employee profile with score timeline and goals](docs/screenshots/employee.png)
+
 ## What it does
 **Manager**
 - **Reviews:** month picker (click the month to jump to any month); team list with filters (All / To do / Has notes), search and status dots; last month's review shown per person; unsaved drafts survive switching person or month (kept per user in the browser, expire after a week, cleared on logout).
@@ -60,7 +73,7 @@ components/           Shell (top bar), score helpers
 lib/                  users, session, supabase, gemini, validation, trend and radar logic, dates, goals, rate limit
 supabase/             schema.sql, seed_demo.sql
 tests/                unit tests for the logic in lib/
-docs/                 technical document (Markdown and one-page PDF) and note
+docs/                 technical document (Markdown and one-page PDF), note, screenshots
 ```
 
 ## Security notes

@@ -31,3 +31,15 @@ describe('cleanNewGoals', () => {
     expect(cleanNewGoals([{ ...ok, title: '' }, { ...ok, dimension: 'speed' }, { ...ok, measure: 'm'.repeat(301) }, { ...ok, title: 't'.repeat(161) }])).toEqual([]);
   });
 });
+
+import { plainNoteRefs } from '@/lib/aiclean';
+
+describe('plainNoteRefs', () => {
+  const refs = { N1: { noted_on: '2026-12-06' }, N2: { noted_on: '2026-12-10' } };
+  it('replaces note ids with the note date', () => {
+    expect(plainNoteRefs('Note N1 says on time, but [N2] says late.', refs)).toBe('the Dec 6 note says on time, but the Dec 10 note says late.');
+  });
+  it('says "a note" for an id that does not exist and leaves other text alone', () => {
+    expect(plainNoteRefs('See N9. Scores of N/A stay.', refs)).toBe('See a note. Scores of N/A stay.');
+  });
+});

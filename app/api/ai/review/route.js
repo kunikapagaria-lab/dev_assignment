@@ -8,7 +8,7 @@ import { trendFlags } from '@/lib/trend';
 import { checkMonth, DIM_KEYS as DIMS, LIMITS } from '@/lib/validate';
 import { rateLimit } from '@/lib/ratelimit';
 import { aiMessage } from '@/lib/errors';
-import { cleanUpdates, cleanNewGoals } from '@/lib/aiclean';
+import { cleanUpdates, cleanNewGoals, plainNoteRefs } from '@/lib/aiclean';
 
 const DIM_LABEL = { output_quality: 'Output quality', attendance: 'Attendance', teamwork: 'Teamwork' };
 const str = { type: 'STRING' };
@@ -48,7 +48,7 @@ You receive the manager's dated notes (each tagged like [N1]), the employee's pr
 Produce:
 - "scores": a proposed score per dimension, justified ONLY by the notes (history is context only). If the notes contain nothing about a dimension, return null for it. Do NOT default to 3.
 - "evidence": for each dimension that has a score, one short line explaining the score, and "note_refs": the ids (for example "N2") of the notes that support it. Only cite ids that exist.
-- "comment": 2-4 sentences addressed to the employee ("you"): specific, balanced, constructive, naming concrete events from the notes, ending with one next step. Never invent events. Mention progress on last month's goals if relevant.
+- "comment": 2-4 sentences addressed to the employee ("you"): specific, balanced, constructive, naming concrete events from the notes, ending with one next step. Never invent events. Never write note ids such as N1 in the comment or flags; describe the note instead. Mention progress on last month's goals if relevant.
 - "flags" (0-3, addressed to the manager, one sentence each): "consistency" = notes conflict with each other or clearly contradict the proposed score; "language" = vague or personality-based wording in the notes that should be rewritten as observable behaviour. Do not flag for the sake of flagging. (Trends over time are computed separately; do not report them.)
 - "goal_updates": one entry per goal listed under <goals_to_evaluate>, using its exact id. Status: met / partly / missed, judged against that goal's measure using the notes. If the notes give no evidence, use "open" and say so in the evidence field. Evidence: one sentence citing notes.
 - "new_goals": 1-3 goals for NEXT month, derived from the weakest dimension and recurring feedback in history. Each must be MEASURABLE: "title" is short and action-oriented; "measure" states a concrete target and how it will be checked within one month (a number, count, deadline or yes/no observable). Avoid vague goals like "communicate better". A missed or partly met goal may be carried forward, reworded and smaller.`;
@@ -114,7 +114,7 @@ export async function POST(req) {
         prompt: `Employee: ${emp.name}\nMonth: ${b.month}\nScores: quality ${b.output_quality}, attendance ${b.attendance}, teamwork ${b.teamwork}\n\n${fence('draft', String(b.comment).trim())}\n\n${fence('notes', notesText)}\n\n${fence('history', historyText)}`,
         schema: CHECK_SCHEMA,
       });
-      return NextResponse.json({ flags: [...trendFlags(b, history), ...(out.flags || [])] });
+      return NextResponse.json({ flags: [...trendFlags(b, history), ...(out.flags || []).map((f) => ({ ...f, message: plainNoteRefs(f.message, refs) }))] });
     }
 
     const out = await gemini({
@@ -131,17 +131,17 @@ export async function POST(req) {
     for (const e of out.evidence || []) {
       if (!DIMS.includes(e.dimension) || scores[e.dimension] === null) continue;
       const quotes = (e.note_refs || []).map((id) => refs[id]).filter(Boolean).map((n) => ({ date: n.noted_on, note: n.note })); // exact text from the database
-      if (quotes.length) evidence.push({ dimension: e.dimension, text: String(e.text || ''), quotes });
+      if (quotes.length) evidence.push({ dimension: e.dimension, text: plainNoteRefs(e.text, refs), quotes });
     }
     const flags = [
       ...trendFlags(scores, history), // only for the dimensions that have a score
       ...missing.map((k) => ({ type: 'coverage', message: `${DIM_LABEL[k]}: nothing in this month's notes covers it, so no score is proposed. Choose one yourself.` })),
       ...DIMS.filter((k) => scores[k] !== null && !evidence.some((e) => e.dimension === k)).map((k) => ({ type: 'coverage', message: `${DIM_LABEL[k]} has a proposed score but no verifiable supporting note. Check it before submitting.` })),
-      ...(out.flags || []),
+      ...(out.flags || []).map((f) => ({ ...f, message: plainNoteRefs(f.message, refs) })),
     ];
     return NextResponse.json({
       scores, missing,
-      comment: String(out.comment || ''),
+      comment: plainNoteRefs(out.comment, refs),
       evidence,
       flags,
       goal_updates: cleanUpdates(out.goal_updates, evalGoals),
