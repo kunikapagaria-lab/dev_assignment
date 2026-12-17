@@ -20,7 +20,7 @@ The login page also has one-click demo links. The demo is shared and editable, s
 
 ## What it does
 **Manager**
-- **Reviews:** month headline with ‹ › navigation; team list with filters (All / To do / Has notes), search and status dots; last month's review shown per person; unsaved drafts survive switching person or month.
+- **Reviews:** month headline with ‹ › navigation; team list with filters (All / To do / Has notes), search and status dots; last month's review shown per person; unsaved drafts survive switching person or month (kept per user in the browser, expire after a week, cleared on logout).
 - **Three steps:** Notes (quick observations, editable) → Review (scores and comment) → Goals (judge last month's, set next month's).
 - **AI:** *Build from notes* proposes scores, a comment, flags and goals. A dimension the notes don't cover is left unset for you to score. *AI consistency check* compares your final scores and comment with the notes and past reviews. *Improve* and *Make detailed* are optional helpers on a comment you wrote.
 - **Radar:** month selector, team heatmap with trend arrows, AI insights on who needs attention and how you score. If the AI is unavailable it falls back to a rules-based list.
