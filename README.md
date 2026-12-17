@@ -59,7 +59,7 @@ components/           Shell (top bar), score helpers
 lib/                  users, session, supabase, gemini, validation, trend and radar logic, dates, goals, rate limit
 supabase/             schema.sql, seed_demo.sql
 tests/                unit tests for the logic in lib/
-docs/                 technical document and note
+docs/                 technical document (Markdown and one-page PDF) and note
 ```
 
 ## Security notes
