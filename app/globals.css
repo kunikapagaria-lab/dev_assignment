@@ -159,6 +159,7 @@ button.stepbtn { width:100%; display:flex; align-items:center; gap:.7rem; border
 .mchip:hover:not(:disabled) { border-color:#c9c9c0 } .mchip b { display:block; font-weight:600; line-height:1.2 } .mchip small { color:var(--mute); font-size:.76rem }
 .lastrev { border-left:3px solid var(--line2); padding:.1rem 0 .1rem 1.1rem } .lastrev p { color:var(--ink2); font-size:.92rem; line-height:1.6 }
 .sugg { margin-top:.9rem; background:#f4f3fe; border-radius:12px; padding:1rem 1.1rem } .sugg p { color:var(--ink2); line-height:1.65; white-space:pre-wrap }
+.plist { margin:0; padding-left:1.1rem; color:var(--ink2); font-size:.88rem } .plist li { margin:.15rem 0 }
 .avgc { display:flex; align-items:center; justify-content:center; gap:.35rem; font-weight:600; font-size:.84rem; white-space:nowrap }
 @media (max-width:900px){ .mhead { margin-bottom:1.2rem } }
 
@@ -175,3 +176,4 @@ button.stepbtn { width:100%; display:flex; align-items:center; gap:.7rem; border
   .hrow { grid-template-columns:96px repeat(3,1fr) 52px; gap:4px } .hrow .who2 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .monthnav h1 { font-size:1.5rem } .mhead { flex-wrap:wrap; gap:.8rem } .toast { left:1rem; right:1rem }
 }
+

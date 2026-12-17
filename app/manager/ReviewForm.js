@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { DIMS, Icon, dimTone } from '@/components/ScoreBars';
 import { monthLabel, nextMonth } from '@/lib/dates';
 import { goalsToEvaluate } from '@/lib/goals';
+import { TTL, keyFor, load, remove, save } from '@/lib/localstore';
 
 const STATUS_LABEL = { open: 'Pending', met: 'Met', partly: 'Partly met', missed: 'Missed' };
 
@@ -14,14 +15,9 @@ async function post(url, body) {
   return j;
 }
 
-// Rendered client-side only (see ManagerClient), so reading localStorage here is safe.
-function loadDraft(key) {
-  try { return JSON.parse(localStorage.getItem(key)) || null; } catch { return null; }
-}
-
-export default function ReviewForm({ emp, month, reviews, notes, goals, onSaved }) {
+export default function ReviewForm({ userId, emp, month, reviews, notes, goals, onSaved }) {
   const router = useRouter();
-  const key = `draft:${emp.id}:${month}`;
+  const key = keyFor(userId, 'draft', emp.id, month); // per user, expires after a week
   const existing = reviews.find((r) => r.employee_id === emp.id && r.month.slice(0, 7) === month);
   const evalGoals = goalsToEvaluate(goals, month);
   const monthNotes = notes.filter((n) => n.employee_id === emp.id && n.noted_on.slice(0, 7) === month);
@@ -33,13 +29,13 @@ export default function ReviewForm({ emp, month, reviews, notes, goals, onSaved 
     updates: Object.fromEntries(evalGoals.map((g) => [g.id, { status: g.status, evidence: g.evidence }])),
     newGoals: goals.filter((g) => g.set_in_month.slice(0, 7) === month).map(({ title, measure, dimension }) => ({ title, measure, dimension })),
   };
-  const [draft] = useState(() => loadDraft(key));
+  const [draft] = useState(() => load(key)); // rendered client-side only (see ManagerClient), so reading storage is safe
   const [scores, setScores] = useState(draft?.scores ?? saved.scores);
   const [comment, setComment] = useState(draft?.comment ?? saved.comment);
   const [updates, setUpdates] = useState({ ...saved.updates, ...(draft?.updates || {}) });
   const [newGoals, setNewGoals] = useState(draft?.newGoals ?? saved.newGoals);
   const [restored, setRestored] = useState(!!draft);
-  const [ai, setAi] = useState(null); // { evidence, flags, applied }
+  const [ai, setAi] = useState(draft?.ai ?? null); // { evidence, flags, missing, applied }, kept with the draft
   const [proposal, setProposal] = useState(null); // AI output waiting for Apply / Keep mine
   const [why, setWhy] = useState({});
   const [goalsOpen, setGoalsOpen] = useState(evalGoals.length > 0 || newGoals.length > 0);
@@ -51,9 +47,9 @@ export default function ReviewForm({ emp, month, reviews, notes, goals, onSaved 
   const baseline = JSON.stringify(saved);
   useEffect(() => {
     const now = JSON.stringify({ scores, comment, updates: Object.fromEntries(Object.entries(updates).filter(([id]) => saved.updates[id])), newGoals });
-    try { if (now === baseline) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify({ scores, comment, updates, newGoals })); } catch {}
+    if (now === baseline) remove(key); else save(key, { scores, comment, updates, newGoals, ai }, TTL.draft);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scores, comment, updates, newGoals]);
+  }, [scores, comment, updates, newGoals, ai]);
 
   const upd = (g) => updates[g.id] || { status: g.status, evidence: g.evidence };
   const complete = Object.values(scores).every((v) => v >= 1);
@@ -92,7 +88,7 @@ export default function ReviewForm({ emp, month, reviews, notes, goals, onSaved 
     setBusy('');
   }
   function discardDraft() {
-    try { localStorage.removeItem(key); } catch {}
+    remove(key);
     setScores(saved.scores); setComment(saved.comment); setUpdates(saved.updates); setNewGoals(saved.newGoals);
     setRestored(false); setAi(null); setProposal(null);
   }
@@ -100,7 +96,7 @@ export default function ReviewForm({ emp, month, reviews, notes, goals, onSaved 
     e.preventDefault(); setBusy('save'); setError('');
     try {
       await post('/api/reviews', { ...base, comment, ...scores, goal_updates: Object.entries(updates).map(([id, u]) => ({ id, ...u })), new_goals: newGoals });
-      try { localStorage.removeItem(key); } catch {}
+      remove(key);
       setRestored(false); setAi(null);
       router.refresh();
       onSaved?.(!!existing);
@@ -137,7 +133,18 @@ export default function ReviewForm({ emp, month, reviews, notes, goals, onSaved 
             <div className="label">AI proposal · you already have work in this form</div>
             <p><b>Scores:</b> {DIMS.map(([k, l]) => `${l} ${proposal.scores[k] ?? 'no evidence'}`).join(' · ')}</p>
             <p style={{ marginTop: '.4rem' }}>{proposal.comment}</p>
-            <p className="muted" style={{ marginTop: '.4rem' }}>{proposal.new_goals.length} goal{proposal.new_goals.length === 1 ? '' : 's'} proposed{proposal.flags.length ? ` · ${proposal.flags.length} flag${proposal.flags.length === 1 ? '' : 's'}` : ''}</p>
+            {proposal.new_goals.length > 0 && (
+              <div style={{ marginTop: '.6rem' }}>
+                <div className="label" style={{ marginBottom: '.2rem' }}>Proposed goals</div>
+                <ul className="plist">{proposal.new_goals.map((g, i) => <li key={i}><b>{g.title}</b> <span className="muted">{g.measure}</span></li>)}</ul>
+              </div>
+            )}
+            {proposal.flags.length > 0 && (
+              <div style={{ marginTop: '.6rem' }}>
+                <div className="label" style={{ marginBottom: '.2rem' }}>Flags</div>
+                <ul className="plist">{proposal.flags.map((f, i) => <li key={i}>{f.message}</li>)}</ul>
+              </div>
+            )}
             <div className="row" style={{ marginTop: '.8rem' }}>
               <button type="button" className="primary" onClick={() => apply(proposal)}>Replace my draft with this</button>
               <button type="button" className="ghost" onClick={() => setProposal(null)}>Keep mine</button>

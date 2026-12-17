@@ -135,7 +135,7 @@ export default function ManagerClient({ me, employees, reviews, notes, goals }) 
               )}
 
               <NotesCard employeeId={empId} month={month} notes={notes.filter((n) => n.employee_id === empId && n.noted_on.slice(0, 7) === month)} />
-              {mounted && <ReviewForm key={`${empId}-${month}`} emp={emp} month={month} reviews={reviews} notes={notes} goals={goals.filter((g) => g.employee_id === empId)} onSaved={onSaved} />}
+              {mounted && <ReviewForm key={`${empId}-${month}`} userId={me.id} emp={emp} month={month} reviews={reviews} notes={notes} goals={goals.filter((g) => g.employee_id === empId)} onSaved={onSaved} />}
 
               <details className="fold" style={{ marginTop: '-1.6rem' }}>
                 <summary>All past reviews{history.length ? ` (${history.length})` : ''}</summary>
