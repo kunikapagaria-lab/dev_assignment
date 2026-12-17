@@ -70,6 +70,7 @@ describe('runQuery', () => {
   it('keeps ties together instead of cutting between equal scores', () => {
     const out = run({ operation: 'rank_average', order: 'highest', limit: 2 }); // rahul and meera tie at 4.0, behind priya
     expect(out.rows.map((x) => x.name)).toEqual(['Priya Sharma', 'Meera Reddy', 'Rahul Verma']);
+    expect(out.footnote).toContain('Showing 3, because 1 more is tied with the last place.');
   });
   it('ranks one dimension', () => {
     const out = run({ operation: 'rank_dimension', dimension: 'output_quality', order: 'lowest', limit: 1 });

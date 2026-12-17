@@ -102,8 +102,9 @@ export default function Radar({ userId, employees, reviews, goals, onOpen }) {
 
         <div>
           <AskRadar month={month} onOpen={onOpen} />
-          <div className="row" style={{ paddingBottom: '.9rem', marginTop: '2rem' }}>
-            <span className="muted">Insights · {monthLabel(month)}</span><span className="spacer" />
+          <hr className="sep" />
+          <div className="row" style={{ paddingBottom: '.9rem' }}>
+            <h2 className="sechead"><Icon name="sparkle" />AI insights <span className="muted">· {monthLabel(month)}</span></h2><span className="spacer" />
             <button className="ai" onClick={run} disabled={busy || stats.reviewed === 0} title={stats.reviewed === 0 ? 'No reviews to analyse in this month' : ''}><Icon name="sparkle" />{busy ? 'Analysing…' : data ? 'Refresh' : 'Analyse'}</button>
           </div>
           {error && <div className="err">{error}</div>}

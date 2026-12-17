@@ -182,8 +182,17 @@ button.ghost.logout, button.ghost.logout:hover:not(:disabled) { color:var(--bad-
 .mgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:.4rem }
 .mgrid button { padding:.55rem 0; border-radius:9px; font-weight:500 } .mgrid button.on { background:var(--ink); border-color:var(--ink); color:#fff }
 
-/* ask radar */
-.ask .chips { padding:.6rem 0 0 } .ask .chips button { width:auto }
-.acard { margin-top:1rem; border:1px solid var(--line); background:#fff; border-radius:14px; padding:1rem 1.1rem }
+/* ask radar: its own look, distinct from the insights below */
+.ask { background:#f4f3fe; border:1px solid #e2dffa; border-radius:16px; padding:1rem 1.1rem 1.1rem }
+.askhead { display:flex; align-items:center; gap:.5rem; margin-bottom:.7rem; color:var(--accent) } .askhead b { font-weight:600 } .askhead .muted { margin-left:.3rem }
+.ask input { border-color:#d9d6f7 } .ask input:focus { border-color:var(--accent) }
+button.askbtn { display:inline-flex; align-items:center; gap:.45rem; background:var(--accent); border-color:var(--accent); color:#fff; border-radius:10px; font-weight:600 } button.askbtn:hover:not(:disabled) { background:#4338ca; border-color:#4338ca }
+.tryrow { display:flex; align-items:baseline; gap:.7rem; margin-top:.7rem } .trylabel { font-size:.78rem; font-weight:600; color:var(--accent); letter-spacing:.02em; text-transform:uppercase; padding-top:.35rem }
+.ask .chips { padding:0; gap:.4rem } .ask .chips button { width:auto; background:#fff; border:1px solid #d9d6f7; color:var(--accent); font-weight:500 } .ask .chips button:hover:not(:disabled) { background:var(--accent-soft); border-color:#c4c0f2 }
+.acard { margin-top:1rem; border:1px solid var(--line); border-left:4px solid var(--accent); background:#fff; border-radius:12px; padding:.9rem 1.1rem 1rem }
+.atag { display:inline-block; font-size:.7rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--accent); background:var(--accent-soft); border-radius:6px; padding:.1rem .5rem; margin-bottom:.45rem }
+.atitle { font-weight:600; font-size:1rem; margin-bottom:.2rem }
 .arows { list-style:none; margin:.6rem 0 0; padding:0 } .arows li { display:flex; align-items:baseline; gap:1rem; padding:.6rem 0; border-top:1px solid var(--line) }
 .arows .link, .arows b { font-weight:600 } .aval { font-weight:600; white-space:nowrap }
+hr.sep { border:0; border-top:1px solid var(--line2); margin:1.8rem 0 1.4rem }
+.sechead { display:flex; align-items:center; gap:.5rem; font-size:1rem; font-weight:600; color:var(--ink) } .sechead svg { color:var(--accent) } .sechead .muted { font-weight:400 }

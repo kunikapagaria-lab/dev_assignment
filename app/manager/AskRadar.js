@@ -34,13 +34,15 @@ export default function AskRadar({ month, onOpen }) {
 
   return (
     <section className="ask">
+      <div className="askhead"><Icon name="sparkle" /><b>Ask Radar</b><span className="muted">Answers are calculated from your saved reviews</span></div>
       <form className="addrow" onSubmit={submit}>
-        <input value={text} maxLength={200} onChange={(e) => setText(e.target.value)} placeholder="Ask about your team, e.g. who improved most since September?" aria-label="Ask Radar a question" />
-        <button className="ai" disabled={busy || text.trim().length < 3} title={text.trim().length < 3 ? 'Type a question first' : 'Answered from your saved reviews and goals'}><Icon name="sparkle" />{busy ? 'Asking…' : 'Ask'}</button>
+        <input value={text} maxLength={200} onChange={(e) => setText(e.target.value)} placeholder="e.g. who improved most since September?" aria-label="Ask Radar a question" />
+        <button className="askbtn" disabled={busy || text.trim().length < 3} title={text.trim().length < 3 ? 'Type a question first' : 'Answered from your saved reviews and goals'}><Icon name="sparkle" />{busy ? 'Asking…' : 'Ask'}</button>
       </form>
+      <div className="tryrow"><span className="trylabel">Try</span>
       <div className="chips asks" role="group" aria-label="Example questions">
         {examples.map(([label, query]) => <button type="button" key={label} disabled={busy} onClick={() => { setText(''); ask({ query }); }}>{label}</button>)}
-      </div>
+      </div></div>
       {error && <div className="err" style={{ marginTop: '.6rem' }}>{error}</div>}
       {answer?.unsupported && (
         <div className="flag info" style={{ marginTop: '.8rem' }}>
@@ -50,7 +52,8 @@ export default function AskRadar({ month, onOpen }) {
       )}
       {result && (
         <div className="acard">
-          <div className="label" style={{ marginBottom: '.25rem' }}>{result.interpreted}</div>
+          <div className="atag">Answer</div>
+          <div className="atitle">{result.interpreted}</div>
           <div className="muted">{result.coverage}</div>
           {result.rows.length > 0 && (
             <ol className="arows">
