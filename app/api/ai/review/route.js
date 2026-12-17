@@ -4,12 +4,16 @@ import { findUser } from '@/lib/users';
 import { reviewsFor, notesFor, goalsFor } from '@/lib/supabase';
 import { gemini, fmtHistory } from '@/lib/gemini';
 import { goalsToEvaluate, STATUSES } from '@/lib/goals';
+import { trendFlags } from '@/lib/trend';
+import { currentMonth } from '@/lib/dates';
+import { rateLimit } from '@/lib/ratelimit';
+import { aiMessage } from '@/lib/errors';
 
 const DIMS = ['output_quality', 'attendance', 'teamwork'];
 const str = { type: 'STRING' };
 const FLAGS = {
   type: 'ARRAY',
-  items: { type: 'OBJECT', properties: { type: { type: 'STRING', enum: ['consistency', 'trend', 'language', 'coverage'] }, message: str }, required: ['type', 'message'] },
+  items: { type: 'OBJECT', properties: { type: { type: 'STRING', enum: ['consistency', 'language', 'coverage'] }, message: str }, required: ['type', 'message'] },
 };
 
 const ASSEMBLE_SCHEMA = {
@@ -41,20 +45,23 @@ Produce:
 - "scores": proposed score per dimension, justified ONLY by the notes and, for context, history. If the notes contain nothing about a dimension, give 3 and add a "coverage" flag saying there was no evidence.
 - "evidence": for each dimension that the notes touch, one short line citing the specific note(s) behind the score.
 - "comment": 2-4 sentences addressed to the employee ("you"): specific, balanced, constructive, naming concrete events from the notes, ending with one next step. Never invent events. Mention progress on last month's goals if relevant.
-- "flags" (0-4, addressed to the manager, one sentence each): "consistency" = notes point to a different score than the history would suggest or notes conflict; "trend" = change of 2+ points vs last review or a multi-month decline the notes don't explain; "language" = vague or personality-based wording in the notes that should be rewritten as observable behaviour; "coverage" = a dimension with no evidence. Do not flag for the sake of flagging.
+- "flags" (0-4, addressed to the manager, one sentence each): "consistency" = notes point to a different score than the history would suggest or notes conflict; "language" = vague or personality-based wording in the notes that should be rewritten as observable behaviour; "coverage" = a dimension with no evidence. Do not flag for the sake of flagging.
 - "goal_updates": one entry per goal listed under "Goals to evaluate", using its exact id. Status: met / partly / missed, judged against that goal's measure using the notes. If the notes give no evidence, use "open" and say so in the evidence field. Evidence: one sentence citing notes.
 - "new_goals": 1-3 goals for NEXT month, derived from the weakest or declining dimension and recurring feedback in history. Each goal must be MEASURABLE: "title" is short and action-oriented; "measure" states a concrete target and how it will be checked within one month (a number, count, deadline or yes/no observable). Avoid vague goals like "communicate better". If a previous goal was missed or partly met, you may carry it forward, reworded and smaller.`;
 
-const CHECK_SYSTEM = `You are a second pair of eyes for a manager about to submit a monthly review. You receive the final scores and comment they wrote, their notes for the month, and prior reviews. Return a short list (0-4) of "flags", each one sentence addressed to the manager: "consistency" (scores contradict the comment or notes), "trend" (2+ point change or unexplained multi-month decline), "language" (vague or personality-based wording that should describe observable behaviour), "coverage" (a score with no supporting evidence in notes or comment). Return an empty list if everything is coherent. Do not flag for the sake of flagging.
+const CHECK_SYSTEM = `You are a second pair of eyes for a manager about to submit a monthly review. You receive the final scores and comment they wrote, their notes for the month, and prior reviews. Return a short list (0-4) of "flags", each one sentence addressed to the manager: "consistency" (scores contradict the comment or notes), "language" (vague or personality-based wording that should describe observable behaviour), "coverage" (a score with no supporting evidence in notes or comment). Return an empty list if everything is coherent. Do not flag for the sake of flagging.
 ${RUBRIC}`;
 
 export async function POST(req) {
   const me = await getSession();
   if (!me || me.role !== 'manager') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  const limit = rateLimit(`ai:${me.id}`, 30, 10 * 60 * 1000);
+  if (!limit.ok) return NextResponse.json({ error: 'Too many AI requests. Wait a minute and try again.' }, { status: 429 });
   const b = await req.json().catch(() => ({}));
   const emp = findUser(b.employeeId);
   if (!emp || emp.role !== 'employee') return NextResponse.json({ error: 'Unknown employee' }, { status: 400 });
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(b.month || '')) return NextResponse.json({ error: 'Month must be YYYY-MM' }, { status: 400 });
+  if (b.month > currentMonth()) return NextResponse.json({ error: "Can't review a future month." }, { status: 400 });
   const mode = ['check', 'rewrite'].includes(b.mode) ? b.mode : 'assemble';
 
   try {
@@ -88,7 +95,7 @@ export async function POST(req) {
         prompt: `Employee: ${emp.name}\nMonth: ${b.month}\nScores: quality ${b.output_quality}, attendance ${b.attendance}, teamwork ${b.teamwork}\nManager's comment: ${String(b.comment).slice(0, 2000)}\n\nNotes this month:\n${notesText}\n\nPrevious reviews (newest first):\n${fmtHistory(history)}`,
         schema: CHECK_SCHEMA,
       });
-      return NextResponse.json({ flags: out.flags || [] });
+      return NextResponse.json({ flags: [...trendFlags(b, history), ...(out.flags || []).filter((f) => f.type !== 'trend')] });
     }
 
     const out = await gemini({
@@ -98,15 +105,16 @@ export async function POST(req) {
     });
     // Never trust model output blindly: clamp scores, drop unknown goal ids/statuses.
     const clamp = (n) => Math.min(5, Math.max(1, Math.round(Number(n) || 3)));
+    const finalScores = Object.fromEntries(DIMS.map((k) => [k, clamp(out.scores?.[k])]));
     return NextResponse.json({
-      scores: Object.fromEntries(DIMS.map((k) => [k, clamp(out.scores?.[k])])),
+      scores: finalScores,
       comment: String(out.comment || ''),
       evidence: (out.evidence || []).filter((e) => DIMS.includes(e.dimension)),
-      flags: out.flags || [],
+      flags: [...trendFlags(finalScores, history), ...(out.flags || []).filter((f) => f.type !== 'trend')], // trend flags come from code, not the model
       goal_updates: (out.goal_updates || []).filter((u) => evalGoals.some((g) => g.id === u.id) && STATUSES.includes(u.status)),
       new_goals: (out.new_goals || []).filter((g) => g.title && g.measure && DIMS.includes(g.dimension)).slice(0, 3),
     });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 502 });
+    return NextResponse.json({ error: aiMessage(e) }, { status: 502 });
   }
 }

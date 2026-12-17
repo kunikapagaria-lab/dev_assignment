@@ -14,37 +14,67 @@ async function post(url, body) {
   return j;
 }
 
+// Rendered client-side only (see ManagerClient), so reading localStorage here is safe.
+function loadDraft(key) {
+  try { return JSON.parse(localStorage.getItem(key)) || null; } catch { return null; }
+}
+
 export default function ReviewForm({ emp, month, reviews, notes, goals }) {
   const router = useRouter();
+  const key = `draft:${emp.id}:${month}`;
   const existing = reviews.find((r) => r.employee_id === emp.id && r.month.slice(0, 7) === month);
   const evalGoals = goalsToEvaluate(goals, month);
   const monthNotes = notes.filter((n) => n.employee_id === emp.id && n.noted_on.slice(0, 7) === month);
 
-  const [scores, setScores] = useState(existing ? { output_quality: existing.output_quality, attendance: existing.attendance, teamwork: existing.teamwork } : { output_quality: 0, attendance: 0, teamwork: 0 });
-  const [comment, setComment] = useState(existing?.comment || '');
-  const [updates, setUpdates] = useState(Object.fromEntries(evalGoals.map((g) => [g.id, { status: g.status, evidence: g.evidence }])));
-  const [newGoals, setNewGoals] = useState(goals.filter((g) => g.set_in_month.slice(0, 7) === month).map(({ title, measure, dimension }) => ({ title, measure, dimension })));
-  const [ai, setAi] = useState(null);
+  // What is saved in the database (the baseline), and any unsaved draft found in this browser.
+  const saved = {
+    scores: existing ? { output_quality: existing.output_quality, attendance: existing.attendance, teamwork: existing.teamwork } : { output_quality: 0, attendance: 0, teamwork: 0 },
+    comment: existing?.comment || '',
+    updates: Object.fromEntries(evalGoals.map((g) => [g.id, { status: g.status, evidence: g.evidence }])),
+    newGoals: goals.filter((g) => g.set_in_month.slice(0, 7) === month).map(({ title, measure, dimension }) => ({ title, measure, dimension })),
+  };
+  const [draft] = useState(() => loadDraft(key));
+  const [scores, setScores] = useState(draft?.scores ?? saved.scores);
+  const [comment, setComment] = useState(draft?.comment ?? saved.comment);
+  const [updates, setUpdates] = useState({ ...saved.updates, ...(draft?.updates || {}) });
+  const [newGoals, setNewGoals] = useState(draft?.newGoals ?? saved.newGoals);
+  const [restored, setRestored] = useState(!!draft);
+  const [ai, setAi] = useState(null); // { evidence, flags, applied }
+  const [proposal, setProposal] = useState(null); // AI output waiting for Apply / Keep mine
   const [why, setWhy] = useState({});
   const [goalsOpen, setGoalsOpen] = useState(evalGoals.length > 0 || newGoals.length > 0);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
-  const [sugg, setSugg] = useState(null); // { comment, note, style }
+  const [sugg, setSugg] = useState(null);
 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 3200); return () => clearTimeout(t); }, [toast]);
 
+  // Keep unsaved work: store a draft whenever the form differs from what is saved.
+  const baseline = JSON.stringify(saved);
+  useEffect(() => {
+    const now = JSON.stringify({ scores, comment, updates: Object.fromEntries(Object.entries(updates).filter(([id]) => saved.updates[id])), newGoals });
+    try { if (now === baseline) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify({ scores, comment, updates, newGoals })); } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scores, comment, updates, newGoals]);
+
+  const upd = (g) => updates[g.id] || { status: g.status, evidence: g.evidence };
   const complete = Object.values(scores).every((v) => v >= 1);
   const base = { employeeId: emp.id, month };
   const evidenceFor = (k) => ai?.evidence?.filter((e) => e.dimension === k) || [];
+  const hasWork = Object.values(scores).some((v) => v >= 1) || comment.trim() !== '' || newGoals.some((g) => g.title || g.measure);
 
+  function apply(j) {
+    setScores(j.scores); setComment(j.comment); setNewGoals(j.new_goals); setGoalsOpen(true);
+    setUpdates((u) => ({ ...u, ...Object.fromEntries(j.goal_updates.map((g) => [g.id, { status: g.status, evidence: g.evidence }])) }));
+    setAi({ evidence: j.evidence, flags: j.flags, applied: true });
+    setProposal(null);
+  }
   async function assemble() {
-    setBusy('assemble'); setError('');
+    setBusy('assemble'); setError(''); setProposal(null);
     try {
       const j = await post('/api/ai/review', { ...base, mode: 'assemble' });
-      setScores(j.scores); setComment(j.comment); setNewGoals(j.new_goals); setGoalsOpen(true);
-      setUpdates((u) => ({ ...u, ...Object.fromEntries(j.goal_updates.map((g) => [g.id, { status: g.status, evidence: g.evidence }])) }));
-      setAi({ evidence: j.evidence, flags: j.flags });
+      if (hasWork) setProposal(j); else apply(j); // never overwrite existing work silently
     } catch (e) { setError(e.message); }
     setBusy('');
   }
@@ -52,7 +82,7 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
     setBusy('check'); setError('');
     try {
       const j = await post('/api/ai/review', { ...base, mode: 'check', comment, ...scores });
-      setAi((a) => ({ evidence: a?.evidence || [], flags: j.flags }));
+      setAi((a) => ({ evidence: a?.evidence || [], flags: j.flags, applied: a?.applied }));
     } catch (e) { setError(e.message); }
     setBusy('');
   }
@@ -64,10 +94,17 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
     } catch (e) { setError(e.message); }
     setBusy('');
   }
+  function discardDraft() {
+    try { localStorage.removeItem(key); } catch {}
+    setScores(saved.scores); setComment(saved.comment); setUpdates(saved.updates); setNewGoals(saved.newGoals);
+    setRestored(false); setAi(null); setProposal(null);
+  }
   async function submit(e) {
     e.preventDefault(); setBusy('save'); setError('');
     try {
       await post('/api/reviews', { ...base, comment, ...scores, goal_updates: Object.entries(updates).map(([id, u]) => ({ id, ...u })), new_goals: newGoals });
+      try { localStorage.removeItem(key); } catch {}
+      setRestored(false); setAi(null);
       setToast(`Review for ${emp.name} saved`);
       router.refresh();
     } catch (e) { setError(e.message); }
@@ -88,6 +125,27 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
           </button>
         </div>
 
+        {restored && (
+          <div className="flag info">
+            <span className="grow">Restored your unsaved draft for {monthLabel(month)}.</span>
+            <button type="button" className="link" onClick={discardDraft}>Discard</button>
+          </div>
+        )}
+
+        {proposal && (
+          <div className="sugg" style={{ marginBottom: '1rem' }}>
+            <div className="label">AI proposal · you already have work in this form</div>
+            <p><b>Scores:</b> {DIMS.map(([k, l]) => `${l} ${proposal.scores[k]}`).join(' · ')}</p>
+            <p style={{ marginTop: '.4rem' }}>{proposal.comment}</p>
+            <p className="muted" style={{ marginTop: '.4rem' }}>{proposal.new_goals.length} goal{proposal.new_goals.length === 1 ? '' : 's'} proposed{proposal.flags.length ? ` · ${proposal.flags.length} flag${proposal.flags.length === 1 ? '' : 's'}` : ''}</p>
+            <div className="row" style={{ marginTop: '.8rem' }}>
+              <button type="button" className="primary" onClick={() => apply(proposal)}>Replace my draft with this</button>
+              <button type="button" className="ghost" onClick={() => setProposal(null)}>Keep mine</button>
+            </div>
+          </div>
+        )}
+
+        {ai?.applied && <div className="aitag"><Icon name="sparkle" /> AI draft: check the scores and comment before submitting. “Why?” shows the note behind each score.</div>}
         {ai?.flags?.map((f, i) => (
           <div className="flag" key={i}>
             <span className="grow"><b>{f.type}:</b> {f.message}</span>
@@ -126,7 +184,7 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
         </div>
         {sugg && (
           <div className="sugg">
-            <div className="label">{sugg.style === 'expand' ? 'Longer version' : 'Improved version'}</div>
+            <div className="label">{sugg.style === 'expand' ? 'AI draft: longer version' : 'AI draft: improved version'}</div>
             <p>{sugg.comment}</p>
             {sugg.note && <div className="flag" style={{ margin: '.6rem 0 0' }}>{sugg.note}</div>}
             <div className="row" style={{ marginTop: '.8rem' }}>
@@ -149,11 +207,11 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
               <div className="goal" key={g.id}>
                 <div className="row">
                   <div className="grow"><b style={{ fontWeight: 500 }}>{g.title}</b><div className="muted">{g.measure}</div></div>
-                  <select style={{ width: 'auto' }} value={updates[g.id].status} onChange={(e) => setUpdates({ ...updates, [g.id]: { ...updates[g.id], status: e.target.value } })} aria-label={`Outcome of ${g.title}`}>
+                  <select style={{ width: 'auto' }} value={upd(g).status} onChange={(e) => setUpdates({ ...updates, [g.id]: { ...upd(g), status: e.target.value } })} aria-label={`Outcome of ${g.title}`}>
                     {Object.entries(STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
                 </div>
-                <input placeholder="Evidence (optional)" value={updates[g.id].evidence} onChange={(e) => setUpdates({ ...updates, [g.id]: { ...updates[g.id], evidence: e.target.value } })} style={{ marginTop: '.5rem' }} />
+                <input placeholder="Evidence (optional)" value={upd(g).evidence} onChange={(e) => setUpdates({ ...updates, [g.id]: { ...upd(g), evidence: e.target.value } })} style={{ marginTop: '.5rem' }} />
               </div>
             ))}
             <div className="label" style={{ marginTop: '1rem' }}>For {monthLabel(nextMonth(month))}: measurable, checked next review</div>

@@ -6,15 +6,18 @@ import Shell from '@/components/Shell';
 import { Avatar, DIMS, Delta, avg, tone } from '@/components/ScoreBars';
 
 export const dynamic = 'force-dynamic';
+const msg = (e) => (process.env.NODE_ENV === 'production' ? 'The database is unavailable right now.' : e.message);
+
 const STATUS = { open: 'In progress', met: 'Met', partly: 'Partly met', missed: 'Missed' };
 const short = (m) => new Date(m.slice(0, 7) + '-01T00:00:00').toLocaleDateString('en', { month: 'short' });
+const shortY = (m) => new Date(m.slice(0, 7) + '-01T00:00:00').toLocaleDateString('en', { month: 'short', year: 'numeric' });
 
 export default async function EmployeePage() {
   const me = await getSession();
   if (!me) redirect('/');
   if (me.role !== 'employee') redirect('/manager');
   let reviews = [], goals = [], error = '';
-  try { [reviews, goals] = await Promise.all([reviewsFor(me.id), goalsFor(me.id)]); } catch (e) { error = e.message; }
+  try { [reviews, goals] = await Promise.all([reviewsFor(me.id), goalsFor(me.id)]); } catch (e) { console.error('[employee]', e.message); error = msg(e); }
 
   const latest = reviews[0], prev = reviews[1];
   const first = reviews[reviews.length - 1];
@@ -55,9 +58,10 @@ export default async function EmployeePage() {
                 {reviews.map((r, i) => (
                   <details className="tl" key={r.id} open={i === 0}>
                     <summary>
-                      <span className="mo">{short(r.month)}</span>
+                      <span className="mo">{shortY(r.month)}</span>
                       <span className={`chip ${tone(avg(r))}`}>{avg(r).toFixed(1)}</span>
-                      <span className="pv">{r.comment}</span><span className="spacer" />
+                      <span className="dims">{DIMS.map(([k, l]) => <span key={k}>{l.split(' ')[0]} <b>{r[k]}</b>{reviews[i + 1] && <> <Delta d={r[k] - reviews[i + 1][k]} /></>}</span>)}</span>
+                      <span className="spacer" />
                     </summary>
                     <div className="body">
                       <p>{r.comment}</p>
@@ -92,7 +96,7 @@ export default async function EmployeePage() {
                   <div className="list">
                     {active.map((g) => (
                       <div className="pgoal" key={g.id}>
-                        <span className="sdot" /><div><div>{g.title}</div><div className="muted">{g.measure}</div></div>
+                        <span className="sdot" /><div><div>{g.title}</div><div className="muted">{g.measure} · due {monthLabel(g.due_month)}</div></div>
                       </div>
                     ))}
                   </div>

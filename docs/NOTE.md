@@ -6,6 +6,8 @@ That led to one loop. Managers jot short notes through the month, so the review 
 
 The AI only proposes and the manager always decides.
 
+**Try it in 60 seconds:** Demo: Manager → Arjun → Build from notes → Radar → Analyse → then Demo: Employee (Priya).
+
 # With more time
 - Measure the AI: a labelled set of notes and reviews to check flag accuracy and tune prompts.
 - Real authentication (Supabase Auth with per-user row-level security) and automated tests.

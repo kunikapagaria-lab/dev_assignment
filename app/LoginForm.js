@@ -22,6 +22,7 @@ export default function LoginForm({ employees }) {
       <form onSubmit={(e) => { e.preventDefault(); signIn(username, password); }}>
         <div className="brand"><span className="mark" />Check-ins</div>
         <h1>Sign in</h1>
+        <p className="muted" style={{ marginTop: '-.5rem' }}>Monthly check-ins for a 20-person team: notes become evidence-backed reviews, goals and team patterns.</p>
         <select value={username} onChange={(e) => setU(e.target.value)} aria-label="User">
           <option value="manager">Maya Rao (Manager)</option>
           {employees.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
@@ -30,9 +31,10 @@ export default function LoginForm({ employees }) {
         {error && <div className="err">{error}</div>}
         <button className="primary" style={{ padding: '.8rem' }} disabled={busy}>Continue</button>
         <div className="muted">Try a demo:{' '}
-          <button type="button" className="link" disabled={busy} onClick={() => signIn('manager', 'manager123')}>Manager</button>{' · '}
-          <button type="button" className="link" disabled={busy} onClick={() => signIn('priya', 'welcome123')}>Employee</button>
+          <button type="button" className="link" disabled={busy} onClick={() => signIn('manager', 'manager123')}>Demo: Manager</button>{' · '}
+          <button type="button" className="link" disabled={busy} onClick={() => signIn('priya', 'welcome123')}>Demo: Employee (Priya)</button>
         </div>
+        <div className="hint"><b>60-second tour:</b> sign in as the manager → Arjun → <i>Build from notes</i> → Radar → <i>Analyse</i>; then sign in as Priya to see the employee side.</div>
       </form>
     </div>
   );

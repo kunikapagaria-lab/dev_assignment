@@ -12,6 +12,13 @@ A small internal tool for monthly performance check-ins for a team of 20, built 
 
 The login page also has one-click demo links.
 
+## 60-second demo path
+1. Click **Demo: Manager**. It opens on Arjun, who is unreviewed and has 3 notes waiting.
+2. Click **Build from 3 notes** and look at the scores, the note behind each (**Why?**), the flags and the proposed goals. Edit anything, then **Submit review**.
+3. Open **Radar**: heatmap by month (use the ‹ › arrows), then **Analyse** for AI insights on trends and who needs attention.
+4. Optional: open Meera, type a few lines, and try **Improve** / **Make longer**.
+5. Log out and click **Demo: Employee (Priya)** to see her profile, goals and score timeline.
+
 ## What it does
 **Manager**
 - **Reviews:** month headline with ‹ › navigation; team list with search and status dots; last month's review shown per person.

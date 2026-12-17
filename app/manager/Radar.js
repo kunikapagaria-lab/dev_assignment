@@ -17,12 +17,12 @@ export default function Radar({ employees, reviews, goals, onOpen }) {
     const m = (r) => r.month.slice(0, 7);
     const inMonth = reviews.filter((r) => m(r) === month);
     const prevMonthReviews = reviews.filter((r) => m(r) === shiftMonth(month, -1));
-    const judged = goals.filter((g) => g.status !== 'open' && g.set_in_month.slice(0, 7) <= month);
+    const judged = goals.filter((g) => g.status !== 'open' && g.due_month.slice(0, 7) <= month); // goals whose outcome was due by this month
     const rows = employees.map((e) => {
       const rs = reviews.filter((r) => r.employee_id === e.id).sort((a, b) => b.month.localeCompare(a.month));
       const cur = rs.find((r) => m(r) === month);
       const prev = rs.find((r) => m(r) < month);
-      return { e, cur, delta: cur && prev ? avg(cur) - avg(prev) : null };
+      return { e, cur, prev, delta: cur && prev ? avg(cur) - avg(prev) : null, gap: !!(prev && m(prev) !== shiftMonth(month, -1)) };
     });
     const teamAvg = mean(inMonth.map(avg));
     const prevAvg = mean(prevMonthReviews.map(avg));
@@ -47,24 +47,25 @@ export default function Radar({ employees, reviews, goals, onOpen }) {
         <div className="monthnav">
           <button type="button" className="ghost" aria-label="Previous month" onClick={() => go(-1)}>‹</button>
           <h1>{monthLabel(month)}</h1>
-          <button type="button" className="ghost" aria-label="Next month" onClick={() => go(1)}>›</button>
+          <button type="button" className="ghost" aria-label="Next month" disabled={month >= currentMonth()} onClick={() => go(1)}>›</button>
           {month !== currentMonth() && <button type="button" className="link" style={{ marginLeft: '.6rem' }} onClick={() => { setMonth(currentMonth()); setData(null); }}>Back to this month</button>}
         </div>
         <p className="muted" style={{ marginTop: '.5rem', display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
           <span>Team · {stats.reviewed} of {employees.length} reviewed</span>
           {stats.teamAvg !== null && <><span>· average {stats.teamAvg.toFixed(1)}</span><Delta d={stats.teamDelta} label=" vs last month" /></>}
-          {stats.metRate !== null && <span>· {stats.metRate}% of goals met</span>}
+          {stats.metRate !== null && stats.reviewed > 0 && <span>· {stats.metRate}% of goals due so far were met</span>}
         </p>
       </div>
 
       <div className="twocol">
         <div className="heat">
           <div className="hrow head"><span>Scores</span>{DIMS.map(([k, l]) => <span key={k}>{l.split(' ')[0]}</span>)}<span>Avg</span></div>
-          {stats.rows.map(({ e, cur, delta }) => (
+          {stats.reviewed === 0 && <div className="emptybox" style={{ margin: '.4rem 0' }}>No reviews saved for {monthLabel(month)} yet.</div>}
+          {stats.rows.map(({ e, cur, delta, prev, gap }) => (
             <div className="hrow" key={e.id}>
               <button className="who2" onClick={() => onOpen(e.id)}>{e.name}</button>
               {DIMS.map(([k]) => <span key={k} className={`cell ${cur ? dimTone(cur[k]) : ''}`}>{cur ? cur[k] : '–'}</span>)}
-              <span className="avgc">{cur ? avg(cur).toFixed(1) : ''}<Delta d={delta} /></span>
+              <span className="avgc" title={prev ? `Change since ${monthLabel(prev.month)}` : ''}>{cur ? avg(cur).toFixed(1) : ''}<Delta d={delta} label={gap ? ` vs ${monthLabel(prev.month).slice(0, 3)}` : ''} /></span>
             </div>
           ))}
         </div>
@@ -72,7 +73,7 @@ export default function Radar({ employees, reviews, goals, onOpen }) {
         <div>
           <div className="row" style={{ paddingBottom: '.9rem' }}>
             <span className="muted">Insights · {monthLabel(month)}</span><span className="spacer" />
-            <button className="ai" onClick={run} disabled={busy}><Icon name="sparkle" />{busy ? 'Analysing…' : data ? 'Refresh' : 'Analyse'}</button>
+            <button className="ai" onClick={run} disabled={busy || stats.reviewed === 0} title={stats.reviewed === 0 ? 'No reviews to analyse in this month' : ''}><Icon name="sparkle" />{busy ? 'Analysing…' : data ? 'Refresh' : 'Analyse'}</button>
           </div>
           {error && <div className="err">{error}</div>}
           {busy && <div className="shimmer" style={{ height: 120, background: 'var(--line)' }} />}

@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/session';
 import { findUser } from '@/lib/users';
 import { db, reviewsFor, goalsFor } from '@/lib/supabase';
-import { nextMonth } from '@/lib/dates';
+import { nextMonth, currentMonth } from '@/lib/dates';
 import { STATUSES } from '@/lib/goals';
+import { dbMessage } from '@/lib/errors';
 
 const err = (m, s) => NextResponse.json({ error: m }, { status: s });
 const validScore = (n) => Number.isInteger(n) && n >= 1 && n <= 5;
@@ -15,7 +16,7 @@ export async function GET(req) {
   if (!me) return err('Unauthorized', 401);
   const asked = new URL(req.url).searchParams.get('employeeId');
   const target = me.role === 'manager' ? asked : me.id;
-  try { return NextResponse.json(await reviewsFor(target)); } catch (e) { return err(e.message, 500); }
+  try { return NextResponse.json(await reviewsFor(target)); } catch (e) { return err(dbMessage(e, 'load reviews'), 500); }
 }
 
 // Manager submits (or revises) the review for an employee+month, together with
@@ -28,6 +29,7 @@ export async function POST(req) {
   const emp = findUser(b.employeeId);
   if (!emp || emp.role !== 'employee') return err('Unknown employee', 400);
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(b.month || '')) return err('Month must be YYYY-MM', 400);
+  if (b.month > currentMonth()) return err("Can't review a future month.", 400);
   const { output_quality, attendance, teamwork } = b;
   if (![output_quality, attendance, teamwork].every(validScore)) return err('All three scores must be integers 1-5', 400);
   const comment = String(b.comment || '').trim();
@@ -63,5 +65,5 @@ export async function POST(req) {
       if (insErr) throw new Error(insErr.message);
     }
     return NextResponse.json(data);
-  } catch (e) { return err(e.message, 500); }
+  } catch (e) { return err(dbMessage(e, 'save the review'), 500); }
 }

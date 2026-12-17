@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Shell from '@/components/Shell';
 import { Avatar, DIMS, avg, tone } from '@/components/ScoreBars';
 import { currentMonth, monthLabel, shiftMonth } from '@/lib/dates';
@@ -11,13 +11,23 @@ import Profile from './Profile';
 const NAV = [{ key: 'review', label: 'Reviews' }, { key: 'radar', label: 'Radar' }];
 const SearchIcon = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>;
 
+// Open on someone who still needs a review (preferably with notes waiting), not just the first name.
+function pickStart(employees, reviews, notes) {
+  const m = currentMonth();
+  const done = new Set(reviews.filter((r) => r.month.slice(0, 7) === m).map((r) => r.employee_id));
+  const withNotes = new Set(notes.filter((n) => n.noted_on.slice(0, 7) === m).map((n) => n.employee_id));
+  return (employees.find((e) => !done.has(e.id) && withNotes.has(e.id)) || employees.find((e) => !done.has(e.id)) || employees[0]).id;
+}
+
 export default function ManagerClient({ me, employees, reviews, notes, goals }) {
   const [view, setView] = useState('review');
-  const [empId, setEmp] = useState(employees[0].id);
+  const [empId, setEmp] = useState(() => pickStart(employees, reviews, notes));
   const [month, setMonth] = useState(currentMonth());
   const [searching, setSearching] = useState(false);
   const [q, setQ] = useState('');
   const searchRef = useRef(null);
+  const [mounted, setMounted] = useState(false); // the review form reads saved drafts from this browser
+  useEffect(() => setMounted(true), []);
 
   const emp = employees.find((e) => e.id === empId);
   const history = useMemo(() => reviews.filter((r) => r.employee_id === empId), [reviews, empId]);
@@ -47,7 +57,7 @@ export default function ManagerClient({ me, employees, reviews, notes, goals }) 
               <div className="monthnav">
                 <button type="button" className="ghost" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
                 <h1>{monthLabel(month)}</h1>
-                <button type="button" className="ghost" aria-label="Next month" onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
+                <button type="button" className="ghost" aria-label="Next month" disabled={month >= currentMonth()} onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
               </div>
               <p className="muted">Monthly reviews · {done.size} of {employees.length} done</p>
             </div>
@@ -104,7 +114,7 @@ export default function ManagerClient({ me, employees, reviews, notes, goals }) 
               )}
 
               <NotesCard employeeId={empId} month={month} notes={notes.filter((n) => n.employee_id === empId && n.noted_on.slice(0, 7) === month)} />
-              <ReviewForm key={`${empId}-${month}`} emp={emp} month={month} reviews={reviews} notes={notes} goals={goals.filter((g) => g.employee_id === empId)} />
+              {mounted && <ReviewForm key={`${empId}-${month}`} emp={emp} month={month} reviews={reviews} notes={notes} goals={goals.filter((g) => g.employee_id === empId)} />}
 
               <details className="fold" style={{ marginTop: '-1.6rem' }}>
                 <summary>All past reviews{history.length ? ` (${history.length})` : ''}</summary>

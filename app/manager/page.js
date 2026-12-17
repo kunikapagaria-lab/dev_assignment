@@ -6,6 +6,8 @@ import { EMPLOYEES } from '@/lib/users';
 import ManagerClient from './ManagerClient';
 
 export const dynamic = 'force-dynamic';
+const msg = (e) => (process.env.NODE_ENV === 'production' ? 'The database is unavailable right now.' : e.message);
+
 
 export default async function ManagerPage() {
   const me = await getSession();
@@ -15,7 +17,7 @@ export default async function ManagerPage() {
   try {
     const [reviews, notes, goals] = await Promise.all([reviewsFor(), notesFor(), goalsFor()]);
     data = { reviews, notes, goals };
-  } catch (e) { error = e.message; }
+  } catch (e) { console.error('[manager]', e.message); error = msg(e); }
   return (
     <>
       {error ? <div className="page"><div className="card err">Could not load data: {error}<p className="muted">If this mentions a missing table, run the v2 section of supabase/schema.sql.</p></div></div>

@@ -5,6 +5,8 @@ import { reviewsFor, notesFor, goalsFor } from '@/lib/supabase';
 import { gemini } from '@/lib/gemini';
 import { computeSignals } from '@/lib/radar';
 import { currentMonth } from '@/lib/dates';
+import { rateLimit } from '@/lib/ratelimit';
+import { aiMessage } from '@/lib/errors';
 
 const str = { type: 'STRING' };
 const SCHEMA = {
@@ -34,15 +36,18 @@ Be specific and brief. If there is nothing notable, say so honestly instead of i
 export async function POST(req) {
   const me = await getSession();
   if (!me || me.role !== 'manager') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  const limit = rateLimit(`ai:${me.id}`, 30, 10 * 60 * 1000);
+  if (!limit.ok) return NextResponse.json({ error: 'Too many AI requests. Wait a minute and try again.' }, { status: 429 });
   try {
     const body = await req.json().catch(() => ({}));
     const now = /^\d{4}-(0[1-9]|1[0-2])$/.test(body.month || '') ? body.month : currentMonth();
+    if (now > currentMonth()) return NextResponse.json({ error: "Can't analyse a future month." }, { status: 400 });
     const [allReviews, allNotes, allGoals] = await Promise.all([reviewsFor(), notesFor(), goalsFor()]);
     // Analyse the team as it stood in the chosen month
     const reviews = allReviews.filter((r) => r.month.slice(0, 7) <= now);
     const notes = allNotes.filter((n) => n.noted_on.slice(0, 7) <= now);
     const goals = allGoals.filter((g) => g.set_in_month.slice(0, 7) <= now);
-    if (reviews.length === 0) return NextResponse.json({ error: 'No reviews up to this month, so there are no patterns to analyse.' }, { status: 400 });
+    if (!reviews.some((r) => r.month.slice(0, 7) === now)) return NextResponse.json({ error: 'No reviews are saved for this month yet, so there is nothing to analyse.' }, { status: 400 });
     const signals = computeSignals(EMPLOYEES, reviews, notes, goals, now);
     const out = await gemini({ system: SYSTEM, prompt: `Current month: ${now}\n${JSON.stringify(signals)}`, schema: SCHEMA });
 
@@ -57,6 +62,6 @@ export async function POST(req) {
       month: now,
     });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 502 });
+    return NextResponse.json({ error: aiMessage(e) }, { status: 502 });
   }
 }
