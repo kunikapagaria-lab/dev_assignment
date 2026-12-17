@@ -177,3 +177,7 @@ button.stepbtn { width:100%; display:flex; align-items:center; gap:.7rem; border
 .hint { background:var(--accent-soft); color:#3b3a8f; border-radius:10px; padding:.7rem .9rem; font-size:.84rem; line-height:1.5 }
 .emptybox { border:1px dashed var(--line2); border-radius:12px; padding:1.4rem; text-align:center; color:var(--mute) }
 .tl .mo { width:92px }
+
+.ev blockquote { margin:.35rem 0 0; padding-left:.6rem; border-left:2px solid #c9c6f4; color:var(--ink); font-size:.8rem }
+.ev blockquote span { color:var(--muted); margin-right:.3rem }
+.ev.none { color:var(--muted); background:#f3f2ee }

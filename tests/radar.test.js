@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeSignals } from '@/lib/radar';
+import { computeSignals, fallbackAttention } from '@/lib/radar';
 
 const emp = [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }];
 const r = (id, month, o, at, t, comment = 'c') => ({ employee_id: id, month: `${month}-01`, output_quality: o, attendance: at, teamwork: t, comment });
@@ -25,5 +25,19 @@ describe('computeSignals', () => {
   it('summarises the score distribution', () => {
     expect(totalReviews).toBe(7);
     expect(scoreDistribution.teamwork[3]).toBe(5);
+  });
+});
+
+
+describe('fallbackAttention', () => {
+  it('ranks declines first and uses only code-computed facts', () => {
+    const sig = computeSignals(emp, [
+      r('a', '2026-09', 4, 4, 4), r('a', '2026-10', 4, 4, 3), r('a', '2026-11', 4, 4, 2),
+      r('b', '2026-05', 3, 3, 3),
+    ], [], [{ employee_id: 'b', status: 'missed' }], '2026-11');
+    const list = fallbackAttention(sig);
+    expect(list[0]).toMatchObject({ employeeId: 'a', severity: 'high' });
+    expect(list[0].insight).toContain('Teamwork (4 → 3 → 2)');
+    expect(list.some((x) => x.employeeId === 'b' && /months ago/.test(x.insight))).toBe(true);
   });
 });

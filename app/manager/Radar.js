@@ -80,6 +80,7 @@ export default function Radar({ employees, reviews, goals, onOpen }) {
           {!data && !busy && !error && <div className="ins"><span className="muted">Analyse reads every review, note and goal up to this month and points out trends and who needs attention.</span></div>}
           {data && (
             <>
+              {data.source === 'rules' && <div className="flag info">{data.notice}</div>}
               <p style={{ paddingBottom: '1rem', color: 'var(--ink2)' }}>{data.summary}</p>
               {data.attention.length === 0 && <div className="ins"><span className="muted">Nothing needs special attention this month.</span></div>}
               {data.attention.map((a, i) => (

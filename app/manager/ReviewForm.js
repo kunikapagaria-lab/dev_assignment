@@ -65,9 +65,9 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
   const hasWork = Object.values(scores).some((v) => v >= 1) || comment.trim() !== '' || newGoals.some((g) => g.title || g.measure);
 
   function apply(j) {
-    setScores(j.scores); setComment(j.comment); setNewGoals(j.new_goals); setGoalsOpen(true);
+    setScores(Object.fromEntries(Object.entries(j.scores).map(([k, v]) => [k, v ?? 0]))); setComment(j.comment); setNewGoals(j.new_goals); setGoalsOpen(true);
     setUpdates((u) => ({ ...u, ...Object.fromEntries(j.goal_updates.map((g) => [g.id, { status: g.status, evidence: g.evidence }])) }));
-    setAi({ evidence: j.evidence, flags: j.flags, applied: true });
+    setAi({ evidence: j.evidence, flags: j.flags, missing: j.missing || [], applied: true });
     setProposal(null);
   }
   async function assemble() {
@@ -82,7 +82,7 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
     setBusy('check'); setError('');
     try {
       const j = await post('/api/ai/review', { ...base, mode: 'check', comment, ...scores });
-      setAi((a) => ({ evidence: a?.evidence || [], flags: j.flags, applied: a?.applied }));
+      setAi((a) => ({ evidence: a?.evidence || [], missing: a?.missing || [], flags: j.flags, applied: a?.applied }));
     } catch (e) { setError(e.message); }
     setBusy('');
   }
@@ -135,7 +135,7 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
         {proposal && (
           <div className="sugg" style={{ marginBottom: '1rem' }}>
             <div className="label">AI proposal · you already have work in this form</div>
-            <p><b>Scores:</b> {DIMS.map(([k, l]) => `${l} ${proposal.scores[k]}`).join(' · ')}</p>
+            <p><b>Scores:</b> {DIMS.map(([k, l]) => `${l} ${proposal.scores[k] ?? 'no evidence'}`).join(' · ')}</p>
             <p style={{ marginTop: '.4rem' }}>{proposal.comment}</p>
             <p className="muted" style={{ marginTop: '.4rem' }}>{proposal.new_goals.length} goal{proposal.new_goals.length === 1 ? '' : 's'} proposed{proposal.flags.length ? ` · ${proposal.flags.length} flag${proposal.flags.length === 1 ? '' : 's'}` : ''}</p>
             <div className="row" style={{ marginTop: '.8rem' }}>
@@ -145,7 +145,7 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
           </div>
         )}
 
-        {ai?.applied && <div className="aitag"><Icon name="sparkle" /> AI draft: check the scores and comment before submitting. “Why?” shows the note behind each score.</div>}
+        {ai?.applied && <div className="aitag"><Icon name="sparkle" /> AI draft: check the scores and comment before submitting. “Why?” quotes the notes behind each score; a score with no evidence is left for you to choose.</div>}
         {ai?.flags?.map((f, i) => (
           <div className="flag" key={i}>
             <span className="grow"><b>{f.type}:</b> {f.message}</span>
@@ -167,7 +167,13 @@ export default function ReviewForm({ emp, month, reviews, notes, goals }) {
                 <span className="spacer" />
                 {evidenceFor(k).length > 0 && <button type="button" className="why" onClick={() => setWhy({ ...why, [k]: !why[k] })}>Why? {why[k] ? '⌃' : '⌄'}</button>}
               </div>
-              {why[k] && evidenceFor(k).map((e, i) => <div className="ev" key={i}>{e.text}</div>)}
+              {why[k] && evidenceFor(k).map((e, i) => (
+                <div className="ev" key={i}>
+                  {e.text}
+                  {e.quotes?.map((q, j) => <blockquote key={j}><span>{q.date}</span> {q.note}</blockquote>)}
+                </div>
+              ))}
+              {!scores[k] && ai?.missing?.includes(k) && <div className="ev none">No evidence in this month’s notes. Choose this score yourself.</div>}
             </div>
           ))}
         </div>
