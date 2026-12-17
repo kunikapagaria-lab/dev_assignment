@@ -5,9 +5,10 @@ import { reviewsFor, notesFor, goalsFor } from '@/lib/supabase';
 import { gemini, fmtHistory } from '@/lib/gemini';
 import { goalsToEvaluate, STATUSES } from '@/lib/goals';
 import { trendFlags } from '@/lib/trend';
-import { checkMonth, DIM_KEYS as DIMS } from '@/lib/validate';
+import { checkMonth, DIM_KEYS as DIMS, LIMITS } from '@/lib/validate';
 import { rateLimit } from '@/lib/ratelimit';
 import { aiMessage } from '@/lib/errors';
+import { cleanUpdates, cleanNewGoals } from '@/lib/aiclean';
 
 const DIM_LABEL = { output_quality: 'Output quality', attendance: 'Attendance', teamwork: 'Teamwork' };
 const str = { type: 'STRING' };
@@ -91,12 +92,13 @@ export async function POST(req) {
 
     if (mode === 'rewrite') {
       const text = String(b.comment || '').trim();
+      if (text.length > LIMITS.comment) return NextResponse.json({ error: `The comment is ${text.length} characters; the limit is ${LIMITS.comment}. Please shorten it first.` }, { status: 400 });
       if (text.length < 5) return NextResponse.json({ error: 'Write a few words first, then the AI can work on them.' }, { status: 400 });
       const style = b.style === 'expand' ? 'expand' : 'improve';
       const scored = DIMS.every((k) => Number.isInteger(b[k]) && b[k] >= 1 && b[k] <= 5);
       const out = await gemini({
         system: REWRITE_SYSTEM,
-        prompt: `Task: ${style}\nEmployee: ${emp.name}\nMonth: ${b.month}\n${scored ? `Scores: quality ${b.output_quality}, attendance ${b.attendance}, teamwork ${b.teamwork}` : 'Scores: not set yet'}\n\n${fence('draft', text.slice(0, 2000))}\n\n${fence('notes', notesText)}\n\n${fence('history', historyText)}`,
+        prompt: `Task: ${style}\nEmployee: ${emp.name}\nMonth: ${b.month}\n${scored ? `Scores: quality ${b.output_quality}, attendance ${b.attendance}, teamwork ${b.teamwork}` : 'Scores: not set yet'}\n\n${fence('draft', text)}\n\n${fence('notes', notesText)}\n\n${fence('history', historyText)}`,
         schema: REWRITE_SCHEMA,
       });
       return NextResponse.json({ comment: String(out.comment || '').trim(), note: String(out.note || '').trim() });
@@ -106,9 +108,10 @@ export async function POST(req) {
       if (!DIMS.every((k) => Number.isInteger(b[k]) && b[k] >= 1 && b[k] <= 5) || !String(b.comment || '').trim()) {
         return NextResponse.json({ error: 'Set all scores and write a comment first.' }, { status: 400 });
       }
+      if (String(b.comment).trim().length > LIMITS.comment) return NextResponse.json({ error: `The comment is over the ${LIMITS.comment}-character limit. Please shorten it first.` }, { status: 400 });
       const out = await gemini({
         system: CHECK_SYSTEM,
-        prompt: `Employee: ${emp.name}\nMonth: ${b.month}\nScores: quality ${b.output_quality}, attendance ${b.attendance}, teamwork ${b.teamwork}\n\n${fence('draft', String(b.comment).slice(0, 2000))}\n\n${fence('notes', notesText)}\n\n${fence('history', historyText)}`,
+        prompt: `Employee: ${emp.name}\nMonth: ${b.month}\nScores: quality ${b.output_quality}, attendance ${b.attendance}, teamwork ${b.teamwork}\n\n${fence('draft', String(b.comment).trim())}\n\n${fence('notes', notesText)}\n\n${fence('history', historyText)}`,
         schema: CHECK_SCHEMA,
       });
       return NextResponse.json({ flags: [...trendFlags(b, history), ...(out.flags || [])] });
@@ -131,7 +134,7 @@ export async function POST(req) {
       if (quotes.length) evidence.push({ dimension: e.dimension, text: String(e.text || ''), quotes });
     }
     const flags = [
-      ...(missing.length === 0 ? trendFlags(scores, history) : []),
+      ...trendFlags(scores, history), // only for the dimensions that have a score
       ...missing.map((k) => ({ type: 'coverage', message: `${DIM_LABEL[k]}: nothing in this month's notes covers it, so no score is proposed. Choose one yourself.` })),
       ...DIMS.filter((k) => scores[k] !== null && !evidence.some((e) => e.dimension === k)).map((k) => ({ type: 'coverage', message: `${DIM_LABEL[k]} has a proposed score but no verifiable supporting note. Check it before submitting.` })),
       ...(out.flags || []),
@@ -141,8 +144,8 @@ export async function POST(req) {
       comment: String(out.comment || ''),
       evidence,
       flags,
-      goal_updates: (out.goal_updates || []).filter((u) => evalGoals.some((g) => g.id === u.id) && STATUSES.includes(u.status)),
-      new_goals: (out.new_goals || []).filter((g) => g.title && g.measure && DIMS.includes(g.dimension)).slice(0, 3),
+      goal_updates: cleanUpdates(out.goal_updates, evalGoals),
+      new_goals: cleanNewGoals(out.new_goals),
     });
   } catch (e) {
     return NextResponse.json({ error: aiMessage(e) }, { status: 502 });

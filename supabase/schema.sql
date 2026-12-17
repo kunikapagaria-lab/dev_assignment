@@ -65,6 +65,7 @@ create or replace function public.save_review(
   p_comment text, p_goal_updates jsonb, p_new_goals jsonb
 ) returns public.reviews
 language plpgsql
+set search_path = public
 as $$
 declare
   r public.reviews;
@@ -95,4 +96,6 @@ begin
   return r;
 end;
 $$;
+-- Functions are executable by everyone by default; only the server's service role should call this one.
+revoke execute on function public.save_review(text, text, date, smallint, smallint, smallint, text, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.save_review(text, text, date, smallint, smallint, smallint, text, jsonb, jsonb) to service_role;

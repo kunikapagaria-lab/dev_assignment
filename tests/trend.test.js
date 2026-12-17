@@ -31,3 +31,11 @@ describe('trendFlags', () => {
     expect(f.message).toContain('a rise of 2');
   });
 });
+
+describe('trendFlags with a missing score', () => {
+  it('skips a dimension that has no score and still flags the others', () => {
+    const flags = trendFlags({ output_quality: 5, attendance: null, teamwork: 1 }, history);
+    expect(flags).toHaveLength(1);
+    expect(flags[0].message).toContain('Teamwork');
+  });
+});
