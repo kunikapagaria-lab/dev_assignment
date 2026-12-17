@@ -58,7 +58,7 @@ ${SAFETY}`;
 
 const REWRITE_SYSTEM = `You help a manager polish the written comment of a monthly performance review, addressed to the employee ("you"). You get the manager's own <draft>, plus context (scores, notes, earlier reviews).
 Task "improve": rewrite the draft so it is clear, specific, balanced and constructive, in a natural human tone. Keep every fact and the manager's meaning; keep roughly the same length. Fix vague or personality-based wording by describing observable behaviour.
-Task "expand": turn the draft into a fuller comment of about 4-6 sentences: what went well, what to improve, and one concrete next step. Add substance ONLY from the draft, the notes, the scores and earlier reviews.
+Task "expand": turn the draft into a more detailed, professional comment of about 4-6 sentences: what went well, what to improve, and one concrete next step, with specifics in place of general praise or criticism. Add substance ONLY from the draft, the notes, the scores and earlier reviews.
 Rules for both: never invent events, numbers or names. If the draft is too thin to expand without guessing, expand carefully and put a short message to the manager in "note" asking for the specific detail needed (otherwise "note" is an empty string). Output the comment as plain text, no headings or bullets.
 ${SAFETY}`;
 

@@ -124,7 +124,6 @@ export default function ReviewForm({ emp, month, reviews, notes, goals, onSaved 
 
         <p className="rubric">1 serious problem · 2 below expectations · 3 meets expectations · 4 strong · 5 exceptional</p>
 
-        <p className="rubric">1 serious problem · 2 below expectations · 3 meets expectations · 4 strong · 5 exceptional</p>
 
         {restored && (
           <div className="flag info">
@@ -185,13 +184,13 @@ export default function ReviewForm({ emp, month, reviews, notes, goals, onSaved 
             <Icon name="sparkle" />{busy === 'improve' ? 'Improving…' : 'Improve'}
           </button>
           <button type="button" className="ai" disabled={comment.trim().length < 5 || !!busy} onClick={() => rewrite('expand')} title={comment.trim().length < 5 ? 'Write a few words first' : 'Expand your draft using your notes'}>
-            <Icon name="sparkle" />{busy === 'expand' ? 'Expanding…' : 'Make longer'}
+            <Icon name="sparkle" />{busy === 'expand' ? 'Adding detail…' : 'Make detailed'}
           </button>
           <span className="muted">Works on what you&apos;ve written, with or without notes.</span>
         </div>
         {sugg && (
           <div className="sugg">
-            <div className="label">{sugg.style === 'expand' ? 'AI draft: longer version' : 'AI draft: improved version'}</div>
+            <div className="label">{sugg.style === 'expand' ? 'AI draft: more detailed version' : 'AI draft: improved version'}</div>
             <p>{sugg.comment}</p>
             {sugg.note && <div className="flag" style={{ margin: '.6rem 0 0' }}>{sugg.note}</div>}
             <div className="row" style={{ marginTop: '.8rem' }}>
