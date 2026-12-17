@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { DIMS, Delta, Icon, avg, dimTone } from '@/components/ScoreBars';
 import { currentMonth, monthLabel, shiftMonth } from '@/lib/dates';
+import MonthPicker from '@/components/MonthPicker';
 import { TTL, hashOf, keyFor, load, save } from '@/lib/localstore';
 
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -27,7 +28,7 @@ export default function Radar({ userId, employees, reviews, goals, onOpen }) {
     setData(c?.sig === signature ? c.data : null); // eslint-disable-line react-hooks/set-state-in-effect
   }, [cacheKey, signature]);
 
-  const go = (d) => { setMonth((m) => shiftMonth(m, d)); setData(null); setError(''); };
+  const pickMonth = (m) => { setMonth(m); setData(null); setError(''); };
 
   const stats = useMemo(() => {
     const m = (r) => r.month.slice(0, 7);
@@ -74,10 +75,8 @@ export default function Radar({ userId, employees, reviews, goals, onOpen }) {
     <div className="col wide">
       <div>
         <div className="monthnav">
-          <button type="button" className="ghost" aria-label="Previous month" onClick={() => go(-1)}>‹</button>
-          <h1>{monthLabel(month)}</h1>
-          <button type="button" className="ghost" aria-label="Next month" disabled={month >= currentMonth()} onClick={() => go(1)}>›</button>
-          {month !== currentMonth() && <button type="button" className="link" style={{ marginLeft: '.6rem' }} onClick={() => { setMonth(currentMonth()); setData(null); }}>Back to this month</button>}
+          <MonthPicker value={month} max={currentMonth()} onChange={pickMonth} />
+          {month !== currentMonth() && <button type="button" className="link" style={{ marginLeft: '.6rem' }} onClick={() => pickMonth(currentMonth())}>Back to this month</button>}
         </div>
         <p className="muted" style={{ marginTop: '.5rem', display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
           <span>Team · {stats.reviewed} of {employees.length} reviewed</span>

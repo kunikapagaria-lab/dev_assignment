@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Shell from '@/components/Shell';
 import { Avatar, DIMS, avg, tone } from '@/components/ScoreBars';
-import { currentMonth, monthLabel, shiftMonth } from '@/lib/dates';
+import { currentMonth, monthLabel } from '@/lib/dates';
+import MonthPicker from '@/components/MonthPicker';
 import NotesCard from './NotesCard';
 import ReviewForm from './ReviewForm';
 import Radar from './Radar';
@@ -69,11 +70,7 @@ export default function ManagerClient({ me, employees, reviews, notes, goals }) 
         <>
           <header className="mhead">
             <div>
-              <div className="monthnav">
-                <button type="button" className="ghost" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
-                <h1>{monthLabel(month)}</h1>
-                <button type="button" className="ghost" aria-label="Next month" disabled={month >= currentMonth()} onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
-              </div>
+              <MonthPicker value={month} max={currentMonth()} onChange={setMonth} />
               <p className="muted">Monthly reviews · {done.size} of {employees.length} done</p>
             </div>
           </header>

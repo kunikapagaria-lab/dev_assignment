@@ -151,8 +151,7 @@ button.stepbtn { width:100%; display:flex; align-items:center; gap:.7rem; border
 .mhead { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; margin:0 0 2rem 0; padding-left:.3rem; flex-wrap:wrap }
 .mhead h1 { font-size:2rem }
 .mhead .muted { margin-top:.3rem; padding-left:.5rem }
-.monthnav { display:flex; align-items:center; gap:.3rem } .monthnav h1 { font-size:2rem; min-width:0 }
-.monthnav button.ghost { font-size:1.5rem; line-height:1; padding:.1rem .6rem; border-radius:10px; color:var(--mute) } .monthnav button.ghost:hover:not(:disabled) { background:#f1f1ec; color:var(--ink) }
+.monthnav { display:flex; align-items:center; gap:.3rem }
 .lastrev { border-left:3px solid var(--line2); padding:.1rem 0 .1rem 1.1rem } .lastrev p { color:var(--ink2); font-size:.92rem; line-height:1.6 }
 .sugg { margin-top:.9rem; background:#f4f3fe; border-radius:12px; padding:1rem 1.1rem } .sugg p { color:var(--ink2); line-height:1.65; white-space:pre-wrap }
 .plist { margin:0; padding-left:1.1rem; color:var(--ink2); font-size:.88rem } .plist li { margin:.15rem 0 }
@@ -161,7 +160,6 @@ button.stepbtn { width:100%; display:flex; align-items:center; gap:.7rem; border
 
 /* v3: draft notices, AI tag, disabled month arrows, empty states */
 .aitag { display:flex; align-items:center; gap:.5rem; background:var(--accent-soft); color:var(--accent); font-size:.82rem; border-radius:10px; padding:.55rem .85rem; margin-bottom:.6rem }
-.monthnav button.ghost:disabled { opacity:.25 }
 .tl .dims { display:flex; gap:.9rem; flex-wrap:wrap; color:var(--mute); font-size:.82rem } .tl .dims b { color:var(--ink); font-weight:600 }
 .emptybox { border:1px dashed var(--line2); border-radius:12px; padding:1.4rem; text-align:center; color:var(--mute) }
 
@@ -169,7 +167,17 @@ button.stepbtn { width:100%; display:flex; align-items:center; gap:.7rem; border
   .dots { gap:.3rem } .dots button { width:32px; height:32px }
   .srow { flex-wrap:wrap } .ev { margin-left:0 }
   .hrow { grid-template-columns:96px repeat(3,1fr) 52px; gap:4px } .hrow .who2 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-  .monthnav h1 { font-size:1.5rem } .mhead { flex-wrap:wrap; gap:.8rem } .toast { left:1rem; right:1rem }
+  .mpicker h1 { font-size:1.5rem } .mhead { flex-wrap:wrap; gap:.8rem } .toast { left:1rem; right:1rem }
 }
 
-.logout, .logout:hover:not(:disabled) { color:var(--bad-ink) }
+button.ghost.logout, button.ghost.logout:hover:not(:disabled) { color:var(--bad-ink) }
+
+/* month picker */
+.mpicker { position:relative; display:inline-block }
+.monthbtn { display:inline-flex; align-items:center; gap:.6rem; border:0; background:none; padding:.1rem .5rem; margin-left:-.5rem; border-radius:10px; font:inherit; font-size:2rem; font-weight:600; letter-spacing:-.02em; line-height:1.2; color:var(--ink) }
+.monthbtn svg { color:var(--mute) } .monthbtn:hover:not(:disabled) { background:#f1f1ec } .monthbtn:hover svg { color:var(--accent) }
+.mpop { position:absolute; z-index:30; top:calc(100% + .4rem); left:0; width:264px; background:#fff; border:1px solid var(--line2); border-radius:14px; padding:.8rem; box-shadow:0 10px 30px rgba(27,28,32,.12) }
+.myear { display:flex; align-items:center; justify-content:space-between; padding-bottom:.5rem }
+.myear button.ghost { font-size:1.3rem; line-height:1; padding:.1rem .6rem }
+.mgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:.4rem }
+.mgrid button { padding:.55rem 0; border-radius:9px; font-weight:500 } .mgrid button.on { background:var(--ink); border-color:var(--ink); color:#fff }
