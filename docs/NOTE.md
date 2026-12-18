@@ -7,7 +7,7 @@ That led to one loop. Managers jot short notes through the month, so the review 
 The AI only proposes and the manager always decides. Notes are treated as data, never instructions, and the prompts exclude protected characteristics and approved leave.
 
 # Built and checked
-Input validation, rate limits and expiring sessions on the server; one transactional save for review plus goals; 76 unit tests on the scoring, trend, Radar, validation and session logic. On the Radar, code writes every finding with its month and the model only ranks them and suggests what to do, so it cannot misattribute a score.
+Input validation, rate limits and expiring sessions on the server; one transactional save for review plus goals; 79 unit tests on the scoring, trend, Radar, validation and session logic. On the Radar, code writes every finding with its month and the model only ranks them and suggests what to do, so it cannot misattribute a score.
 
 # With more time
 - Measure the AI: a labelled set of notes and reviews to check flag accuracy and tune prompts, and log how often managers accept proposals.

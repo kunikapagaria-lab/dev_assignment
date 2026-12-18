@@ -114,6 +114,7 @@ export default function Radar({ userId, employees, reviews, goals, onOpen }) {
             <>
               {data.source === 'rules' && <div className="flag info">{data.notice}</div>}
               <p style={{ paddingBottom: '1rem', color: 'var(--ink2)' }}>{data.summary}</p>
+              {data.totalFindings > data.attention.length && <p className="muted" style={{ paddingBottom: '.6rem' }}>Showing {data.attention.length} of {data.totalFindings} findings, most important first.</p>}
               {data.attention.length === 0 && <div className="ins"><span className="muted">Nothing needs special attention this month.</span></div>}
               {data.attention.map((a, i) => (
                 <div className="ins" key={i}>

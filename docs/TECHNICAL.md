@@ -18,6 +18,6 @@
 
 **Guardrails.** The AI never saves anything; the manager approves every output. Notes, drafts and history are passed as delimited data with an instruction to ignore instructions inside them; prompts exclude protected characteristics and approved leave and forbid inferring causes. Responses use a JSON schema and are validated server-side (scores clamped 1–5, unknown ids dropped, goals capped). AI output never overwrites typed work without a Replace / Keep mine choice. Future months are rejected by the API.
 
-**Tests.** 76 unit tests cover dates (including the month boundary in India time), goal selection, trend flags, radar signals, Ask Radar analyses, validation, session signing and expiry, rate limiting and the save fallback.
+**Tests.** 79 unit tests cover dates (including the month boundary in India time), goal selection, trend flags, radar signals, Ask Radar analyses, validation, session signing and expiry, rate limiting and the save fallback.
 
 **Known limits.** Plaintext demo credentials (by brief); in-memory rate limiting per instance; employees live in code with no foreign keys; whole dataset loaded per request (fine at 20 people); prompts not yet evaluated on a labelled set; free-tier AI quotas.

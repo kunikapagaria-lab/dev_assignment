@@ -92,6 +92,12 @@ describe('runQuery', () => {
     expect(out.coverage).toBe('2 goals due in December 2026; 1 judged, 1 missed.');
     expect(out.footnote).toContain('1 goal still open');
   });
+  it('orders missed goals by number, so 10 ranks above 2', () => {
+    const many = [...Array.from({ length: 10 }, (_, i) => ({ employee_id: 'rahul', title: 'g' + i, due_month: '2026-12-01', status: 'missed', set_in_month: '2026-11-01' })),
+      ...Array.from({ length: 2 }, (_, i) => ({ employee_id: 'priya', title: 'p' + i, due_month: '2026-12-01', status: 'missed', set_in_month: '2026-11-01' }))];
+    const out = runQuery({ operation: 'missed_goals', month: '2026-12' }, { ...data, goals: many });
+    expect(out.rows.map((x) => x.name)).toEqual(['Rahul Verma', 'Priya Sharma']);
+  });
   it('lists who has not been reviewed, with their note counts', () => {
     const out = run({ operation: 'not_reviewed' });
     expect(out.rows).toEqual([{ employeeId: 'meena', name: 'Meena Iyer', value: '1 note', detail: '' }]);

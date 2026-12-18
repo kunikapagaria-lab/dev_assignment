@@ -51,6 +51,7 @@ export default function ReviewForm({ userId, emp, month, reviews, notes, goals, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scores, comment, updates, newGoals, ai]);
 
+  const pendingGoals = evalGoals.filter((g) => (updates[g.id]?.status ?? g.status) === 'open').length;
   const upd = (g) => updates[g.id] || { status: g.status, evidence: g.evidence };
   const complete = Object.values(scores).every((v) => v >= 1);
   const base = { employeeId: emp.id, month };
@@ -249,7 +250,7 @@ export default function ReviewForm({ userId, emp, month, reviews, notes, goals, 
       <div className="row" style={{ marginTop: '-.8rem' }}>
         <button className="primary" disabled={!complete || !comment.trim() || !!busy}>{busy === 'save' ? 'Saving…' : existing ? 'Update review' : 'Submit review'}</button>
         <button type="button" className="ai" disabled={!complete || !comment.trim() || !!busy} onClick={recheck} title={complete && comment.trim() ? 'Compare your scores, comment and history for contradictions' : 'Set all scores and write a comment first'}><Icon name="sparkle" />{busy === 'check' ? 'Checking…' : 'AI consistency check'}</button>
-        {!complete ? <span className="muted">Add all 3 scores</span> : !comment.trim() && <span className="muted">Add a comment</span>}
+        {!complete ? <span className="muted">Add all 3 scores</span> : !comment.trim() ? <span className="muted">Add a comment</span> : pendingGoals > 0 && <span className="muted">{pendingGoals} goal{pendingGoals > 1 ? 's' : ''} still Pending. You can submit and judge later.</span>}
       </div>
     </form>
   );

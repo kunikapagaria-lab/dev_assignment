@@ -65,7 +65,7 @@ export async function POST(req) {
       });
     } catch (e) {
       // The AI is down or out of quota: still give the manager the code-ranked list.
-      return NextResponse.json({ source: 'rules', notice: aiMessage(e), summary, attention: fallbackAttention(signals), calibration: [], unreviewed, month: now });
+      return NextResponse.json({ source: 'rules', notice: aiMessage(e), summary, attention: fallbackAttention(signals), totalFindings: claims.filter((c) => c.severity !== 'positive').length, calibration: [], unreviewed, month: now });
     }
 
     // Keep only real claims, once each, in the model's order; make sure every high-severity claim is shown.
@@ -81,7 +81,7 @@ export async function POST(req) {
     for (const c of claims) if (c.severity === 'high' && !seen.has(c.id)) { seen.add(c.id); attention.push(asItem(c)); }
     return NextResponse.json({
       source: 'ai', summary,
-      attention: attention.slice(0, 6),
+      attention: attention.slice(0, Math.max(6, attention.filter((a) => a.severity === 'high').length)), totalFindings: claims.filter((c) => c.severity !== 'positive').length,
       calibration: (out.calibration || []).map(tidy).filter(Boolean).slice(0, 3),
       unreviewed, month: now,
     });
